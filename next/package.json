@@ -12,10 +12,10 @@
     "@headlessui/react": "^2.2.10",
     "@heroicons/react": "^2.2.0",
     "clsx": "^2.1.1",
-    "hono": "^4.13.14",
+    "hono": "^4.13.16",
     "mediasoup-client": "^3.26.0",
     "nanoid": "^5.1.16",
-    "next": "16.4.3",
+    "next": "16.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "swr": "^2.5.1",
@@ -25,13 +25,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/uuid": "^10.0.0",
     "mediasoup": "^3.32.2",
     "postcss": "^8.5.31",
-    "tailwindcss": "^3.4.19",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
   }
 }
