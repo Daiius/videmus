@@ -154,9 +154,12 @@ girls-side-analysis の §6 と同じ方式。表が 2 つしかないので、�
 
 ### 6.2 変換
 
-- `created_time`: 🔴 **MySQL の読み取り接続は、最初の SELECT より前にセッションを UTC（`time_zone = '+00:00'`）に固定する。**
-  MySQL の `TIMESTAMP` は内部では UTC で持ち、接続のセッションの時刻帯で文字列にして返す。固定したあとに `@@session.time_zone` を読み返し、UTC でなければ何も書かずに中止する
-  （seseraki が「外すと全行が 9 時間ずれる」と記録した罠。dev の MySQL のコンテナは `TZ=Asia/Tokyo`）
+- `created_time`: 🔴 **時刻帯を、MySQL のセッションとドライバの解釈の両方で UTC に固定する。** どちらか片方だけだと、もう片方の時刻帯の分だけ全行がずれる。
+  - **セッション**: 最初の SELECT より前に `time_zone = '+00:00'` にする。MySQL の `TIMESTAMP` は内部では UTC で持ち、接続のセッションの時刻帯で文字列にして返す。
+    固定したあとに `@@session.time_zone` を読み返し、UTC でなければ何も書かずに中止する
+    （seseraki が「外すと全行が 9 時間ずれる」と記録した罠。dev の MySQL のコンテナは `TZ=Asia/Tokyo`）
+  - **ドライバ**: mysql2 は、文字列を JS の `Date` にするときに接続オプション `timezone`（既定は Node のプロセスの時刻帯）で解釈する。
+    `dateStrings: true` で文字列のまま受け、UTC として明示的に解釈する（Node の `TZ` に左右されない。girls-side-analysis と同じ）
 - `is_available`: `tinyint(1)` → `boolean`
 - 🔒 **全体を 1 つのトランザクションで入れる。** 途中で失敗したら Postgres は空のまま
 
@@ -196,12 +199,18 @@ girls-side-analysis の記録（同 §7.4）では、書き込みが止まった
 
 ### 7.2 切り替え
 
-1. `latest` の追従を今の版に固定する（固定していれば `latest` が動いても入れ替わらない）
-2. 移行本体とデータ移行エントリをマージする → CI がイメージを作り `latest` を動かす
-3. resource-server を止める。止まるのは配信の開始・視聴の開始・管理ページ（どれも resource-server を通る）。配信中・視聴中の映像は media-server が流し続ける
+⚠ 移行本体は `database/package.json` の依存を変えるので、根の `pnpm-lock.yaml` が変わる。`pnpm-lock.yaml` は media-server の `paths` にも入っているので、
+**マージで media-server のイメージも作り直され、`latest` が動く**（中身の働きは変わらない）。media-server が入れ替わると配信・視聴が切れる（[02](./02-architecture.md) §3.1）。
+
+1. **resource-server と media-server の両方**の `latest` の追従を今の版に固定する（固定していれば `latest` が動いても入れ替わらない）
+2. 移行本体とデータ移行エントリをマージする → CI が両方のイメージを作り `latest` を動かす
+3. resource-server を止める。止まるのは配信の開始・視聴の開始・管理ページ（どれも resource-server を通る）。
+   配信中・視聴中の映像は、media-server の固定を外すまで流れ続ける
 4. MySQL を `mysqldump` でファイルに残す
 5. `migrate-from-mysql.js` を dry-run → `MIGRATE_APPLY=1` で流す
-6. 固定を外し、新しいイメージで resource-server を起動する。`GET /version` の `commit` を確かめ、管理ページの表示・チャンネルの作成と選択・OBS からの配信を確かめる
+6. resource-server の固定を外し、新しいイメージで起動する。`GET /version` の `commit` を確かめ、管理ページの表示・チャンネルの作成と選択・OBS からの配信を確かめる
+7. media-server の固定は、**配信していない時間に**外す（外すと入れ替わり、配信・視聴が切れる）。
+   それまで media-server は旧版のままで、resource-server と版がずれる。両者の間の API（[05](./05-api.md) §2）は移行で変わらないので、ずれても害は無い
 
 ### 7.3 戻し方
 
@@ -224,6 +233,7 @@ girls-side-analysis の記録（同 §7.4）では、書き込みが止まった
   - 遅延の外部キー: 選択中のチャンネルの削除・他人のチャンネルの選択・null の `current_channel_id` を DB が弾く（23503 / 23502）。配信 ID ごとの削除は通る
   - `lib.ts` の各関数（作成・読み取り・選択・削除の 409）
   - データ移行の変換（UTC の固定・§6.3 の直し）と、書き込み・件数の照合（MySQL 無しに行を注入する）
+  - 時刻: Node の `TZ=Asia/Tokyo` で動かしても、既知の UTC の値の行が同じ瞬間として Postgres に入る（§6.2）
 
 ### 8.3 PR の分け方
 
@@ -238,5 +248,5 @@ girls-side-analysis の記録（同 §7.4）では、書き込みが止まった
 ## 9. 未決（所有者と決める）
 
 - 本番の配置（同居先・ロール名・`PG_POOL_MAX`）
-- 切り替えの日時と段取り（§7）
+- 切り替えの日時と段取り（§7）。media-server の固定を外す時機（§7.2 の 7）も含む
 - 管理ページで選択中のチャンネルの削除ボタンを出さない変更（§4.1）を、移行の前に入れるか後に入れるか
