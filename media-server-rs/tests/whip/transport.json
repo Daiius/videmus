@@ -1,0 +1,17 @@
+{
+  "iceParameters": {
+    "usernameFragment": "videmusfixtureufrag00000",
+    "iceLite": true
+  },
+  "iceCandidates": [
+    { "foundation": "udpcandidate", "priority": 1076302079, "address": "192.0.2.1", "protocol": "udp", "port": 44400, "type": "host" },
+    { "foundation": "tcpcandidate", "priority": 1076276479, "address": "192.0.2.1", "protocol": "tcp", "port": 44400, "type": "host", "tcpType": "passive" }
+  ],
+  "dtlsParameters": {
+    "role": "auto",
+    "fingerprints": [
+      { "algorithm": "sha-256", "value": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99" },
+      { "algorithm": "sha-512", "value": "01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF" }
+    ]
+  }
+}

@@ -10,14 +10,15 @@ use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
 use std::num::{NonZeroU8, NonZeroU32};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mediasoup::prelude::*;
 use mediasoup::worker::{WorkerDtlsFiles, WorkerLogLevel, WorkerLogTag};
 
 /// 配信者用のリソース
 pub struct BroadcasterResources {
-    /// 配信者から router に向けた transport。WHIP の処理の途中で失敗すると `None` のまま残る
+    /// 配信者から router に向けた transport。post_whip は作り終えてから登録するので、辞書の中では常に `Some`
+    /// （Node 版は途中で失敗すると undefined のまま残していた。DELETE /whip の 404 の条件を Node 版とそろえるため `Option` のままにする）
     pub transport: Option<WebRtcTransport>,
     /// 配信者の transport の producer（今は音声と映像の 1 つずつ）
     pub producers: Vec<Producer>,
@@ -41,6 +42,14 @@ pub struct Resources {
 /// 配信 ID → リソース。ロックを持ったまま `.await` しない（mediasoup の呼び出しの前に、要るものを clone して外す）
 pub type ResourcesDict = Mutex<HashMap<String, Resources>>;
 
+/// 配信の辞書のロックを取る。ほかのスレッドがロックを持ったまま panic して poisoned になっていても、そのまま中身を使う。
+/// 辞書への操作はどれも 1 回の insert・remove・get で終わり、途中で止まっても辞書が半端な状態で残らないため。
+/// `unwrap()` にすると、一度 poisoned になった後は辞書を触るリクエストが全部 panic し、
+/// プロセスは生きたまま配信も視聴もできなくなる
+pub fn lock(dict: &ResourcesDict) -> MutexGuard<'_, HashMap<String, Resources>> {
+    dict.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// 視聴用 ID から、配信 ID とリソースを探す
 pub fn find_by_stream_id<'a>(
     dict: &'a mut HashMap<String, Resources>,
@@ -49,8 +58,7 @@ pub fn find_by_stream_id<'a>(
     dict.iter_mut().find(|(_, r)| r.stream_id == stream_id)
 }
 
-/// Router に渡すコーデック（Node 版の `codecs.ts` と同じ）。WHIP の受信（次の段で移す）が Router を作るときに使う
-#[allow(dead_code)]
+/// Router に渡すコーデック（Node 版の `codecs.ts` と同じ）
 pub fn media_codecs() -> Vec<RtpCodecCapability> {
     vec![
         RtpCodecCapability::Audio {
@@ -168,6 +176,22 @@ pub async fn create_webrtc_transport(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ロックを持ったまま panic して poisoned になっても、辞書を使い続けられる
+    #[test]
+    fn lock_survives_poison() {
+        let dict: ResourcesDict = Mutex::default();
+        let poisoned = std::thread::scope(|s| {
+            s.spawn(|| {
+                let _guard = dict.lock().unwrap();
+                panic!("ロックを持ったまま panic する");
+            })
+            .join()
+        });
+        assert!(poisoned.is_err());
+        assert!(dict.is_poisoned());
+        assert!(lock(&dict).is_empty());
+    }
 
     /// Router の RTP の能力が、Node 版の mediasoup と同じ JSON になるか（ブラウザの mediasoup-client が読む）。
     /// `MEDIA_CAPS_OUT` を指定すると、その JSON をファイルに書き出す（Node 版との突き合わせ用）
