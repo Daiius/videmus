@@ -7,7 +7,8 @@
     "db:migrate": "tsx migrate.ts",
     "db:generate": "drizzle-kit generate",
     "db:seed": "tsx addTestData.ts",
-    "test": "tsx --test --test-concurrency=1 'db/**/*.test.ts'"
+    "test": "tsx --test --test-concurrency=1 'db/**/*.test.ts' 'mysql-migration/**/*.test.ts'",
+    "db:migrate-from-mysql": "tsx migrate-from-mysql.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
@@ -20,6 +21,7 @@
     "drizzle-orm": "1.0.0-rc.5",
     "nanoid": "^5.1.16",
     "uuid": "^11.1.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "mysql2": "3.24.6"
   }
 }

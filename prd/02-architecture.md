@@ -84,7 +84,8 @@ DB と認証の関心事を resource-server に、メディアの関心事を me
     `tsconfig.json`・`esbuild.config.ts`・`Dockerfile.media-server.prod`・根の `.dockerignore`・workflow 自身
   - resource-server: 根の 3 つ・`resource-server` の `src/**`・`package.json`・`tsconfig.json`・`esbuild.config.ts`・
     `Dockerfile.resource-server.prod`・`database/package.json`・`database/db/**`（バンドルに入る DB 操作とスキーマ）・
-    `database/migrate.ts`・`database/provision.ts`・`database/drizzle/**`（イメージに同梱するマイグレーションとそのエントリ。[08](./08-postgres.md) §5）・根の `.dockerignore`・workflow 自身
+    `database/migrate.ts`・`database/provision.ts`・`database/drizzle/**`（イメージに同梱するマイグレーションとそのエントリ。[08](./08-postgres.md) §5）・
+    `database/migrate-from-mysql.ts`・`database/mysql-migration/**`（データ移行のエントリ。[08](./08-postgres.md) §6。後片付けで外す）・根の `.dockerignore`・workflow 自身
   - 根の 3 つ・`.dockerignore`・workflow 自身は両方に効く（たとえば next の依存だけを上げても `pnpm-lock.yaml` が変わるので、両方が入れ替わる）。
     next・文書・`scripts/`・`Dockerfile.dev`・compose の変更では、本番は入れ替わらない。`src/` の中のテストだけの変更では作り直す（分けられない）
 - ビルドの job は、main への push の回は**その push で入ったコミットがそのイメージの `paths` に当たるときだけ**作る

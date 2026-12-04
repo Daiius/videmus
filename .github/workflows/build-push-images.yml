@@ -20,7 +20,8 @@ on:
     #   - <service>/package.json: 依存の定義の COPY
     #   - <service>/src/・tsconfig.json・esbuild.config.ts: ソースとバンドルの設定の COPY（esbuild は tsconfig.json も読む）
     #   - resource-server だけ: database/package.json と database/db/（バンドルに入る DB 操作とスキーマ）、
-    #     database/migrate.ts・provision.ts（別エントリのバンドル）と database/drizzle/（イメージに入るマイグレーション）
+    #     database/migrate.ts・provision.ts・migrate-from-mysql.ts と mysql-migration/（別エントリのバンドル）、
+    #     database/drizzle/（イメージに入るマイグレーション）
     #   - <service>/Dockerfile.<service>.prod 自身と、この workflow 自身（ビルドの手順・タグ・ビルド引数）
     #   - 根の .dockerignore: ビルドの文脈に入るファイルを決める（ディレクトリごとの COPY の結果が変わりうる）（両方）
     # 入れていないもの: next/・database のほかのファイル（addTestData.ts・tsconfig.json・drizzle.config.ts。イメージに入らない）・
@@ -58,6 +59,8 @@ on:
       - database/drizzle/**
       - database/migrate.ts
       - database/provision.ts
+      - database/migrate-from-mysql.ts
+      - database/mysql-migration/**
       - .dockerignore
       - .github/workflows/build-push-images.yml
       # <<< resource-server-paths
