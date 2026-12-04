@@ -12,6 +12,8 @@ RUN pnpm install --filter videmus-resource-server --filter videmus-database
 
 COPY ./resource-server/src/ /workspace/resource-server/src/
 COPY ./database/db/ /workspace/database/db/
+# migrate.ts / provision.ts は dist/ に別エントリとしてバンドルする（esbuild.config.ts）
+COPY ./database/migrate.ts ./database/provision.ts /workspace/database/
 COPY ./resource-server/tsconfig.json ./resource-server/esbuild.config.ts /workspace/resource-server/
 
 RUN pnpm build
@@ -23,6 +25,15 @@ WORKDIR /workspace/resource-server
 
 COPY ./resource-server/package.json ./
 COPY --from=build /workspace/resource-server/dist/server.js /workspace/resource-server/server.js
+
+# DB のマイグレーションと、DATABASE・ロールの用意（prd/08-postgres.md §2.1・§5）。所有者が使い捨てコンテナで流す:
+#   docker run --rm --network <DB に届く network> --env-file <管理ロールの env> <image> migrate.js
+#   docker run --rm --network <DB に届く network> --env-file <superuser 用の env> <image> provision.js [--check]
+# ⚠️ distroless の nodejs イメージは ENTRYPOINT が node なので、渡すのは**スクリプトのパスだけ**（`node migrate.js` と書くと落ちる）。
+# migrate.js は cwd 相対で ./drizzle を読む（WORKDIR に置く）
+COPY --from=build /workspace/resource-server/dist/migrate.js /workspace/resource-server/migrate.js
+COPY --from=build /workspace/resource-server/dist/provision.js /workspace/resource-server/provision.js
+COPY ./database/drizzle/ /workspace/resource-server/drizzle/
 
 # ビルドの版（prd/05 §4）。`GET /version` が返す。`.dockerignore` が `.git` を除くので
 # イメージの中では git から取れない——ビルド引数で渡す。未指定なら unknown（ビルドは止めない）。

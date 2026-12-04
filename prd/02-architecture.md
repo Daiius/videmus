@@ -10,7 +10,7 @@
 | UI | Next.js 16（App Router・Server Components・Server Actions）+ React 19 + Tailwind CSS 4 + Headless UI / SWR（ポーリング） |
 | API | Hono（resource-server / media-server とも）+ `@hono/node-server`、パッケージ間は Hono RPC で型を共有 |
 | メディア | mediasoup 3（サーバ側 SFU）/ mediasoup-client（視聴側、および WHIP の SDP 処理にも流用）/ sdp-transform |
-| DB | MySQL 8.4 + Drizzle ORM 1.0（beta 追従）/ mysql2 |
+| DB | Postgres 18 + Drizzle ORM 1.0（beta 追従）/ node-postgres（[08](./08-postgres.md)） |
 | ID | 配信 ID は UUID v4、チャンネル ID は nanoid |
 
 Next.js を選んだ理由と限界: Next.js はリクエストをまたぐ状態を持てない（サーバーレス前提で、
@@ -58,10 +58,11 @@ DB と認証の関心事を resource-server に、メディアの関心事を me
     mediasoup の postinstall はビルドするホストのカーネルで選ぶため、それに任せるとカーネル 7 のホストでは
     kernel7 版が入り、本番とずれる（`media-server/Dockerfile.media-server.prod`）。
   - 本番イメージは distroless（`gcr.io/distroless/nodejs24-debian13:debug`）上で、esbuild でバンドルした `server.js` を動かす。
-- **DB**: MySQL。本番のホスト・ポートの公開方法・TLS などの具体は公開リポジトリに書かない。
+- **DB**: Postgres（[08](./08-postgres.md) §2）。本番のホスト・ポートの公開方法・TLS などの具体は公開リポジトリに書かない。
 - **WebRTC のポート**: media-server は UDP/TCP の 1 ポート（既定 44400、`WEBRTC_PORT`）で全配信・全視聴者を受ける
   （mediasoup の `WebRtcServer`）。`ANNOUNCED_IP` に外から届く IP を設定する。
-- **要確認**: 本番 DB へのスキーマの適用手順。dev は `drizzle-kit push` で、マイグレーションファイルは持っていない。
+- **本番 DB へのスキーマの適用**: `database/drizzle/` のマイグレーションを、resource-server のイメージに同梱した `migrate.js` で当てる
+  （管理ロール。所有者が使い捨てコンテナで流す。起動時には当てない）。DATABASE とロールの用意は同じく `provision.js`（superuser）。[08](./08-postgres.md) §2.1・§5
 
 ### 3.1 resource-server / media-server は main に入ると本番に出る（タグの追従）
 
@@ -82,7 +83,8 @@ DB と認証の関心事を resource-server に、メディアの関心事を me
   - media-server: 根の `package.json` / `pnpm-lock.yaml` / `pnpm-workspace.yaml`・`media-server` の `src/**`・`package.json`・
     `tsconfig.json`・`esbuild.config.ts`・`Dockerfile.media-server.prod`・根の `.dockerignore`・workflow 自身
   - resource-server: 根の 3 つ・`resource-server` の `src/**`・`package.json`・`tsconfig.json`・`esbuild.config.ts`・
-    `Dockerfile.resource-server.prod`・`database/package.json`・`database/db/**`（バンドルに入る DB 操作とスキーマ）・根の `.dockerignore`・workflow 自身
+    `Dockerfile.resource-server.prod`・`database/package.json`・`database/db/**`（バンドルに入る DB 操作とスキーマ）・
+    `database/migrate.ts`・`database/provision.ts`・`database/drizzle/**`（イメージに同梱するマイグレーションとそのエントリ。[08](./08-postgres.md) §5）・根の `.dockerignore`・workflow 自身
   - 根の 3 つ・`.dockerignore`・workflow 自身は両方に効く（たとえば next の依存だけを上げても `pnpm-lock.yaml` が変わるので、両方が入れ替わる）。
     next・文書・`scripts/`・`Dockerfile.dev`・compose の変更では、本番は入れ替わらない。`src/` の中のテストだけの変更では作り直す（分けられない）
 - ビルドの job は、main への push の回は**その push で入ったコミットがそのイメージの `paths` に当たるときだけ**作る
@@ -103,7 +105,7 @@ DB と認証の関心事を resource-server に、メディアの関心事を me
     片方のイメージのビルドが失敗しても、もう片方の job は走る。main 以外の枝の回では、この job は走らない
 - 🔒 **順序を守るのは、マージする人とエージェント。** 仕組みの側に、スキーマの変更や配信中かどうかで止める関所は無い。
   - DB のスキーマの変更・環境変数の追加・手作業を伴う PR は、マージの前に所有者と段取りを決める。
-  - スキーマの変更は**古い resource-server でも動く形（足すだけ）**にし、**先に本番 DB に反映してからマージする**（反映の手順は上の「要確認」。どう反映するかは所有者と決める）。
+  - スキーマの変更は**古い resource-server でも動く形（足すだけ）**にし、**先に本番 DB に反映してからマージする**（反映は §3 の `migrate.js`。いつ流すかは所有者と決める）。
     マージの前にイメージが要るときの手段の 1 つ: PR の枝で workflow を手で起動すれば、`:latest` を動かさずに `:<コミットの SHA>` のイメージができる。
   - ⚠ 切り戻しで resource-server を戻しても、スキーマは戻らない。戻した resource-server が新しいスキーマで動けることが前提になる。
 - 🔒 **`:latest` を動かすのは workflow の job「promote」だけ。** 手元から `:latest` を push しない（`scripts/push-images.sh` も付けない）。
@@ -146,8 +148,8 @@ Debian 12 ベース（`node:24-slim` など）ではこれが動かず、ソー�
 
 | サービス | 内容 |
 |---|---|
-| `database` | MySQL 8.4。データは tmpfs で、**起動のたびに消える** |
-| `database-preparation` | `drizzle-kit push` でスキーマを作り、`addTestData.ts` で試験用の配信 ID とチャンネルを有効状態で入れる（`TEST_BROADCAST_ID` / `TEST_CHANNEL_ID`）。終わると止まる |
+| `database` | Postgres 18。データは tmpfs で、**起動のたびに消える**。ホストには publish しない |
+| `database-preparation` | 本番と同じ `provision`（DATABASE とロール）→ `migrate`（マイグレーション）を流し、`addTestData.ts` で試験用の配信 ID とチャンネルを有効状態で入れる（`TEST_BROADCAST_ID` / `TEST_CHANNEL_ID`）。終わると止まる。⚠ `drizzle-kit push` は使わない（[08](./08-postgres.md) §4） |
 | `videmus-nextjs` | `next dev`（3000） |
 | `videmus-resource-server` | `tsx watch`（4000） |
 | `videmus-media-server` | `tsx watch`（4001、WebRTC 44400）。DTLS の証明書と鍵を `media-server/dtls-*.pem` から読む |
@@ -165,7 +167,8 @@ Debian 12 ベース（`node:24-slim` など）ではこれが動かず、ソー�
 | `API_KEY` | next / resource-server | next → resource-server の Bearer トークン |
 | `CORS_ORIGINS` | resource-server | 許可するオリジン（カンマ区切り）。未設定なら空＝どこも許可しない |
 | `MEDIA_SERVER_URL` | resource-server | media-server の内部 URL |
-| `DB_HOST` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | database | MySQL の接続先 |
+| `PG_HOST` / `PG_PORT` / `PG_DATABASE` / `PG_USER` / `PG_PASSWORD` / `PG_POOL_MAX` | resource-server | Postgres の接続先と server ロール（[08](./08-postgres.md) §2.2。dev は `.env.database`。雛形は `.env.database.example`） |
+| `PG_ADMIN_USER` / `PG_ADMIN_PASSWORD` / `PG_SUPERUSER` / `PG_SUPERUSER_PASSWORD` | `migrate.js` / `provision.js` | 管理ロールと superuser。**常駐の resource-server の env には置かない** |
 | `ANNOUNCED_IP` / `WEBRTC_PORT` | media-server | WebRTC の公開 IP とポート |
 | `DTLS_CERT` / `DTLS_KEY` | media-server | DTLS の証明書と秘密鍵のパス |
 | `PORT` | resource-server / media-server | HTTP の待ち受けポート（既定 4000 / 4001） |

@@ -1,8 +1,6 @@
-import { build } from 'esbuild'
+import { type BuildOptions, build } from 'esbuild'
 
-await build({
-  entryPoints: ['./src/server.ts'],
-  outfile: './dist/server.js',
+const common: BuildOptions = {
   platform: 'node',
   format: 'esm',
   bundle: true,
@@ -18,4 +16,25 @@ await build({
       const __dirname = __url.fileURLToPath(new URL(".", import.meta.url));
     `,
   }
-})
+}
+
+await Promise.all([
+  build({
+    ...common,
+    entryPoints: ['./src/server.ts'],
+    outfile: './dist/server.js',
+  }),
+  // DB のマイグレーションと、DATABASE・ロールの用意（prd/08-postgres.md §2.1・§5）。
+  // 本番イメージに別エントリとして同梱し、所有者が使い捨てコンテナで明示的に流す（起動時には当てない）。
+  // ⚠️ database/drizzle/*/migration.sql は migrator が実行時に fs で読むので、このバンドルには入らない。イメージ側で COPY する
+  build({
+    ...common,
+    entryPoints: ['../database/migrate.ts'],
+    outfile: './dist/migrate.js',
+  }),
+  build({
+    ...common,
+    entryPoints: ['../database/provision.ts'],
+    outfile: './dist/provision.js',
+  }),
+])

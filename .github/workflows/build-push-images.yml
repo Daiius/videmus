@@ -19,10 +19,11 @@ on:
     #   - 根の package.json / pnpm-lock.yaml / pnpm-workspace.yaml: 先頭の COPY（両方）
     #   - <service>/package.json: 依存の定義の COPY
     #   - <service>/src/・tsconfig.json・esbuild.config.ts: ソースとバンドルの設定の COPY（esbuild は tsconfig.json も読む）
-    #   - resource-server だけ: database/package.json と database/db/（バンドルに入る DB 操作とスキーマ）
+    #   - resource-server だけ: database/package.json と database/db/（バンドルに入る DB 操作とスキーマ）、
+    #     database/migrate.ts・provision.ts（別エントリのバンドル）と database/drizzle/（イメージに入るマイグレーション）
     #   - <service>/Dockerfile.<service>.prod 自身と、この workflow 自身（ビルドの手順・タグ・ビルド引数）
     #   - 根の .dockerignore: ビルドの文脈に入るファイルを決める（ディレクトリごとの COPY の結果が変わりうる）（両方）
-    # 入れていないもの: next/・database のほかのファイル（addTestData.ts・tsconfig.json。イメージに入らない）・
+    # 入れていないもの: next/・database のほかのファイル（addTestData.ts・tsconfig.json・drizzle.config.ts。イメージに入らない）・
     #   scripts/・Dockerfile.dev・docker-compose*.yml・文書。src/ の中のテスト（*.test.ts）は分けられないので、
     #   テストだけの変更でも作り直す。根の pnpm-lock.yaml は next の依存だけを変えても変わるので、そのときも両方を作り直す。
     #   両方に共通の行（根のファイル・.dockerignore・この workflow）は、どちらの一覧にも書く。
@@ -54,6 +55,9 @@ on:
       - resource-server/Dockerfile.resource-server.prod
       - database/package.json
       - database/db/**
+      - database/drizzle/**
+      - database/migrate.ts
+      - database/provision.ts
       - .dockerignore
       - .github/workflows/build-push-images.yml
       # <<< resource-server-paths

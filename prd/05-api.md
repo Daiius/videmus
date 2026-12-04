@@ -48,14 +48,13 @@
 | メソッド・パス | 内容 |
 |---|---|
 | `POST /broadcasts` | 配信 ID を無効の状態で作り、既定のチャンネルを 1 つ付ける。`{ newBroadcastId }` |
-| `GET /broadcasts/:broadcastId` | 配信 ID・有効か・現在のチャンネル・チャンネル一覧（作成順）。現在のチャンネルが null なら補う（[03](./03-data-model.md) §2） |
+| `GET /broadcasts/:broadcastId` | 配信 ID・有効か・現在のチャンネル・チャンネル一覧（作成順） |
 | `POST /broadcasts/:broadcastId/channels` | body `{ name, description }`（254 / 1024 文字まで）。チャンネルを追加する |
 | `PATCH /broadcasts/:broadcastId/channels/:channelId` | body `{ name?, description? }`。チャンネルを更新する |
-| `DELETE /broadcasts/:broadcastId/channels/:channelId` | チャンネルを削除する |
+| `DELETE /broadcasts/:broadcastId/channels/:channelId` | チャンネルを削除する。選択中のチャンネルなら **409**（[03](./03-data-model.md) §2.1） |
 | `POST /broadcasts/:broadcastId/channels/current` | body `{ newCurrentChannelId }`。DB の現在のチャンネルを書き換える。その配信 ID のチャンネルでなければ例外 |
 
 **gap**: チャンネルの追加は 5 つを超えても通る（[03](./03-data-model.md) §1.2）。
-選択中のチャンネルの削除も通る（[03](./03-data-model.md) §2.1）。
 
 ### 1.6 CORS
 

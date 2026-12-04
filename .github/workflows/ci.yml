@@ -58,3 +58,46 @@ jobs:
       # 環境変数も DB も要らない（API の URL は実行時に読む。ビルド時は空で通る）
       - name: Build (next)
         run: pnpm --filter videmus-next build
+
+  # database の実 DB のテスト（prd/08-postgres.md §8.2）。本番と同じ provision とマイグレーションで
+  # テスト用の DATABASE を作り、server ロール（DML のみ）で流す。資格情報は CI の回ごとの使い捨て（run_id から作る）
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: su-${{ github.run_id }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PG_HOST: 127.0.0.1
+      PG_DATABASE: videmus
+      PG_SUPERUSER: postgres
+      PG_SUPERUSER_PASSWORD: su-${{ github.run_id }}
+      PG_ADMIN_USER: videmus_admin
+      PG_ADMIN_PASSWORD: admin-${{ github.run_id }}
+      PG_USER: videmus_server
+      PG_PASSWORD: server-${{ github.run_id }}
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - run: corepack enable
+      - name: Install
+        env:
+          MEDIASOUP_WORKER_BIN: skip
+        run: pnpm install --frozen-lockfile --filter videmus-database
+      - name: Test (database)
+        run: pnpm --filter videmus-database test

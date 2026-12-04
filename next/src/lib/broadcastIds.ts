@@ -26,11 +26,7 @@ export const createNewBroadcastId = async () => {
  * 存在しない値が入る場合をスムーズに扱うため、
  * その場合undefinedを返します
  *
- * currentChannelIdはデータベース制約上はnullになる可能性がありますが
- * (MySQLでdeferred constraintが使えないため妥協)
- * この関数を経由して取得するようにし、
- * TODO: どうやって強制する？？
- * ここでnullチェックと有効な値のセットを事前に行うようにします
+ * currentChannelId は DB が not null と「自分のチャンネルを指す」ことを守っている（prd/08 §4）
  */
 export const getBroadcastInfo = async (broadcastId: string)  => {
   const response = await clientWithAuth.broadcasts[':broadcastId'].$get({ param: { broadcastId } })
