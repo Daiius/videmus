@@ -41,6 +41,7 @@ OBS から WebRTC（WHIP）で受けた配信を、少人数の視聴者にブ�
 | [prd/05-api.md](./prd/05-api.md) | resource-server と media-server のエンドポイント |
 | [prd/06-auth-and-trust.md](./prd/06-auth-and-trust.md) | 「URL を知っていること」が権限 / 既知の弱点 / 認証の方向性 |
 | [prd/07-roadmap.md](./prd/07-roadmap.md) | 位置づけ / gap 一覧 / 今後の方向 |
+| [prd/08-postgres.md](./prd/08-postgres.md) | Postgres への移行の設計（構成 / 相互参照の制約 / データ移行 / 切り替え） |
 
 > **PRD は「あるべき設計」を書く。** 実装との差は gap として [prd/07](./prd/07-roadmap.md) §2 に載せる。
 > 仕様が変わる PR は、該当する章の更新を同じ PR に含める。

@@ -37,4 +37,4 @@
 | 配信者のログイン | 配信 ID・管理ページ・チャンネル操作をアカウントに紐付ける。近い将来に入れる | [06](./06-auth-and-trust.md) §4 |
 | 管理者による有効化の画面化 | DB の直接編集をやめる。配信者のログインとあわせて行う | [06](./06-auth-and-trust.md) §4 |
 | 視聴者のログイン | 検討中（パスキーなど） | [06](./06-auth-and-trust.md) §4 |
-| Postgres への移行 | deferred constraint で配信 ID とチャンネルの相互参照を DB 側で担保する。近い将来に検討 | [03](./03-data-model.md) §2.3 |
+| Postgres への移行 | deferred constraint で配信 ID とチャンネルの相互参照を DB 側で担保する（G4 もこれで閉じる）。設計済み | [08](./08-postgres.md) |

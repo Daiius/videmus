@@ -26,7 +26,7 @@ OBS から WebRTC（WHIP）で配信し、視聴者はブラウザで URL を開
   再接続時のリソースの片付けと視聴の自動再開 / 視聴人数の上限 / 選択中チャンネルの削除の防止 ほか
   （[07](./07-roadmap.md) §2）。
 - **計画中**: 配信者のログイン（認証）/ 管理者による有効化の画面化 / Postgres への移行
-  （[07](./07-roadmap.md) §3）。
+  （[07](./07-roadmap.md) §3。Postgres への移行の設計は [08](./08-postgres.md)）。
 
 ## アーキ概観
 
@@ -58,6 +58,7 @@ TypeScript の pnpm monorepo。`next`（UI）/ `resource-server`（DB と API �
 | [05-api.md](./05-api.md) | resource-server と media-server のエンドポイント |
 | [06-auth-and-trust.md](./06-auth-and-trust.md) | 「URL を知っていること」が権限 / 既知の弱点 / 認証の方向性 |
 | [07-roadmap.md](./07-roadmap.md) | 位置づけ / gap 一覧 / 今後の方向 |
+| [08-postgres.md](./08-postgres.md) | Postgres への移行の設計（構成 / 相互参照の制約 / データ移行 / 切り替え） |
 | [_grilling/decisions.md](./_grilling/decisions.md) | 決定ログ |
 
 ## 用語
