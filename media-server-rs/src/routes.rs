@@ -154,11 +154,7 @@ async fn post_whip(
             // 同じ配信 ID の古いエントリがあれば置き換える（古い Router と配下はここで閉じる）
             let mut resources = resources;
             resources.stream_id = channel_id;
-            let old = state
-                .resources
-                .lock()
-                .unwrap()
-                .insert(id.clone(), resources);
+            let old = media::lock(&state.resources).insert(id.clone(), resources);
             drop(old);
 
             let location = format!("{}/whip/test-broadcast/{id}", state.api_url);
@@ -234,7 +230,7 @@ async fn create_broadcast(
 /// 配信の停止（OBS の停止ボタン）。配信のエントリを取り除き、配下を全部閉じる
 async fn delete_whip(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Result<String> {
     let removed = {
-        let mut dict = state.resources.lock().unwrap();
+        let mut dict = media::lock(&state.resources);
         match dict.get(&id) {
             Some(r) if r.broadcaster.transport.is_some() => dict.remove(&id),
             _ => None,
@@ -269,7 +265,7 @@ async fn get_streaming_status(
     State(state): State<Arc<AppState>>,
     Path(channel_id): Path<String>,
 ) -> Result<Json<StreamingStatus>> {
-    let mut dict = state.resources.lock().unwrap();
+    let mut dict = media::lock(&state.resources);
     let (_, resources) = media::find_by_stream_id(&mut dict, &channel_id)
         .ok_or_else(|| stream_not_found(&channel_id))?;
     Ok(Json(StreamingStatus {
@@ -282,7 +278,7 @@ async fn get_router_rtp_capabilities(
     State(state): State<Arc<AppState>>,
     Path(stream_id): Path<String>,
 ) -> Result<Json<RtpCapabilitiesFinalized>> {
-    let mut dict = state.resources.lock().unwrap();
+    let mut dict = media::lock(&state.resources);
     let (_, resources) = media::find_by_stream_id(&mut dict, &stream_id)
         .ok_or_else(|| stream_not_found(&stream_id))?;
     Ok(Json(resources.router.rtp_capabilities().clone()))
@@ -303,7 +299,7 @@ async fn get_streamer_transport_parameters(
     Path(stream_id): Path<String>,
 ) -> Result<Json<TransportParameters>> {
     let (broadcast_id, router) = {
-        let mut dict = state.resources.lock().unwrap();
+        let mut dict = media::lock(&state.resources);
         let (key, resources) = media::find_by_stream_id(&mut dict, &stream_id)
             .ok_or_else(|| stream_not_found(&stream_id))?;
         (key.clone(), resources.router.clone())
@@ -325,7 +321,7 @@ async fn get_streamer_transport_parameters(
         ice_candidates: transport.ice_candidates().clone(),
     };
 
-    let mut dict = state.resources.lock().unwrap();
+    let mut dict = media::lock(&state.resources);
     let Some(resources) = dict.get_mut(&broadcast_id) else {
         // transport を作っているあいだに配信が止まった。transport はここで drop されて閉じる
         return Err(stream_not_found(&stream_id));
@@ -356,7 +352,7 @@ fn release_on_disconnect(state: &Arc<AppState>, broadcast_id: &str, transport: &
             runtime.spawn(async move {
                 let Some(state) = weak.upgrade() else { return };
                 let removed = {
-                    let mut dict = state.resources.lock().unwrap();
+                    let mut dict = media::lock(&state.resources);
                     dict.get_mut(&broadcast_id).and_then(|r| {
                         let pos = r
                             .streamers
@@ -422,7 +418,7 @@ async fn post_consumer_parameters(
         VidemusError::Unexpected(format!("Error at POST consumer-parameters: {e}"))
     };
     let (transport, router, producers) = {
-        let mut dict = state.resources.lock().unwrap();
+        let mut dict = media::lock(&state.resources);
         let (_, resources) = media::find_by_stream_id(&mut dict, &stream_id)
             .ok_or_else(|| stream_not_found(&stream_id))?;
         let transport = find_in(resources, &transport_id)
@@ -464,7 +460,7 @@ async fn post_consumer_parameters(
         .collect();
 
     // 視聴者のエントリに consumer を持たせる。途中で視聴者や配信が消えていれば、ここで drop されて閉じる
-    let mut dict = state.resources.lock().unwrap();
+    let mut dict = media::lock(&state.resources);
     if let Some((_, resources)) = media::find_by_stream_id(&mut dict, &stream_id)
         && let Some(streamer) = resources
             .streamers
@@ -505,7 +501,7 @@ fn find_streamer<T>(
     transport_id: &str,
     pick: impl FnOnce(&StreamerResources) -> T,
 ) -> Result<T> {
-    let mut dict = state.resources.lock().unwrap();
+    let mut dict = media::lock(&state.resources);
     let (_, resources) = media::find_by_stream_id(&mut dict, stream_id)
         .ok_or_else(|| stream_not_found(stream_id))?;
     find_in(resources, transport_id)
@@ -518,7 +514,7 @@ async fn get_viewer_count(
     State(state): State<Arc<AppState>>,
     Path(broadcast_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    let dict = state.resources.lock().unwrap();
+    let dict = media::lock(&state.resources);
     let resources = dict.get(&broadcast_id);
     Json(json!({
         "count": resources.map_or(0, |r| r.streamers.len()),
@@ -545,7 +541,7 @@ async fn post_update_stream_id(
         )
             .into_response();
     };
-    let mut dict = state.resources.lock().unwrap();
+    let mut dict = media::lock(&state.resources);
     match dict.get_mut(&broadcast_id) {
         Some(resources) => {
             resources.stream_id = new_stream_id;

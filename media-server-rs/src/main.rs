@@ -95,7 +95,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // 配信のリソースを drop して閉じる（worker・WebRtcServer は state と一緒に、プロセスの終了で片付く）
-    state.resources.lock().unwrap().clear();
+    media::lock(&state.resources).clear();
     tracing::info!("[shutdown] 終了する");
     Ok(())
 }
