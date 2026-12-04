@@ -1926,11 +1926,13 @@ name = "videmus-media-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "http-body",
  "mediasoup",
  "serde",
  "serde_json",
  "time",
  "tokio",
+ "tower",
  "tracing",
  "tracing-subscriber",
 ]

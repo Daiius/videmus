@@ -4,6 +4,7 @@
 
 mod media;
 mod routes;
+mod shutdown;
 mod version;
 
 use std::sync::{Arc, Mutex};
@@ -15,8 +16,9 @@ use tracing_subscriber::EnvFilter;
 use crate::media::MediaConfig;
 use crate::routes::AppState;
 
-/// 停止の合図から、処理中のリクエストを待つ上限（Node 版と同じ。docker の停止の猶予 10 秒に収める）
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(7_500);
+/// 受け付けを止めた後、サーバ（残った接続）が閉じるのを待つ上限。
+/// 処理中を待つ上限 7.5 秒と足して、docker の停止の猶予 10 秒に収める
+const CLOSE_TIMEOUT: Duration = Duration::from_millis(500);
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -49,12 +51,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("Media Server is running on http://localhost:{port}");
 
-    // 停止の合図で受け付けを止め、処理中のリクエストを待ってから（上限つき）mediasoup を閉じて終わる。
-    // **進行中の配信・視聴は切れる**（配信のリソースはメモリにだけある。prd/04 §2）。
-    // Node 版は待つあいだも受け付けを続けるが、こちらは合図の時点で受け付けを止める（axum の既定の振る舞い）
+    // 停止の合図を受けても受け付けたまま、処理中のリクエストを返し切ってから止める（prd/02 §3.2。shutdown.rs）。
+    // **進行中の配信・視聴は切れる**（配信のリソースはメモリにだけある。prd/04 §2）
+    let tracker = Arc::new(shutdown::Tracker::default());
+    let app = routes::router(state.clone()).layer(axum::middleware::from_fn_with_state(
+        tracker.clone(),
+        shutdown::track,
+    ));
     let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
     let mut server = tokio::spawn(
-        axum::serve(listener, routes::router(state.clone()))
+        axum::serve(listener, app)
             .with_graceful_shutdown(async {
                 stop_rx.await.ok();
             })
@@ -63,11 +69,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tokio::select! {
         reason = shutdown_signal() => {
-            tracing::info!("[shutdown] {reason} を受けた。処理中のリクエストを待つ（上限 {SHUTDOWN_TIMEOUT:?}）");
+            // 2 回目以降の合図は、購読したまま何もしない（無視する）
+            tracing::info!(
+                "[shutdown] {reason} を受けた。受け付けたまま、処理中のリクエストを待つ（上限 {:?}）",
+                shutdown::TIMEOUT,
+            );
+            if tracker.drain(shutdown::TIMEOUT, shutdown::SETTLE).await {
+                tracing::info!("[shutdown] 処理中のリクエストが終わった");
+            } else {
+                tracing::warn!("[shutdown] {:?} を過ぎたので待つのをやめた", shutdown::TIMEOUT);
+            }
+            tracker.stop();
             let _ = stop_tx.send(());
-            match tokio::time::timeout(SHUTDOWN_TIMEOUT, &mut server).await {
-                Ok(_) => tracing::info!("[shutdown] 処理中のリクエストが終わった"),
-                Err(_) => tracing::warn!("[shutdown] {SHUTDOWN_TIMEOUT:?} を過ぎたので待つのをやめた"),
+            tracing::info!("[shutdown] 受け付けを止めた");
+            if tokio::time::timeout(CLOSE_TIMEOUT, &mut server).await.is_err() {
+                tracing::warn!("[shutdown] {CLOSE_TIMEOUT:?} のうちに接続が閉じ切らなかった");
             }
         }
         result = &mut server => {

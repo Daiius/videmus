@@ -7,9 +7,13 @@ publish = false
 [dependencies]
 mediasoup = "0.34"
 axum = "0.8"
+http-body = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

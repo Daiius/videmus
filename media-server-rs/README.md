@@ -31,8 +31,9 @@ WHIP が無いと配信のリソース（Router）が作られないので、視
 - 配信のエントリを取り除くと、Router と配下の transport・producer・consumer が全部閉じる
   （Rust の mediasoup のオブジェクトは、最後の参照が drop されたときに閉じる）。Node 版の配信の停止は、Router を閉じずに残していた。
   視聴者の ICE が disconnected になったときも同じで、Node 版は consumer だけを閉じ、transport は残していた
-- 停止の合図（SIGTERM / SIGINT）を受けると、その時点で新しい接続の受け付けを止め、処理中のリクエストを待つ（上限 7.5 秒）。
-  Node 版は、待つあいだも受け付けを続ける
+- 停止の手順（[prd/02](../prd/02-architecture.md) §3.2）は Node 版と同じ（[`src/shutdown.rs`](./src/shutdown.rs)）。
+  違うのは時間の配分だけで、処理中を待つ上限 7.5 秒のあと、受け付けを止めてから接続が閉じ切るのを 0.5 秒まで待つ
+  （Node 版は closer 0.5 秒とログの書き出し 0.5 秒）
 - 本文の JSON が読めないときの応答: `client-connect` / `consumer-parameters` は 500（Node 版と同じ）、
   `update-stream-id` は 400（本文の形は Node 版の zod の応答と違う）
 - ログは `RUST_LOG`（既定は `info`）。Node 版の `DEBUG` は読まない
