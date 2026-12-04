@@ -1,0 +1,13 @@
+v=0
+o=- 1 2 IN IP4 127.0.0.1
+s=-
+t=0 0
+a=setup:actpass
+a=fingerprint:sha-256 4A:1F:0C:9B:7E:52:D3:88:16:AF:64:21:E9:3B:C7:05:5D:90:2E:B4:7A:13:F8:6C:41:9E:D2:07:B5:6A:3C:E1
+m=video 9 UDP/TLS/RTP/SAVPF 96
+c=IN IP4 0.0.0.0
+a=mid:0
+a=sendonly
+a=rtpmap:96 H264/90000
+a=fmtp:96 profile-level-id=640c1f;packetization-mode=1
+a=ssrc:3001 cname:high

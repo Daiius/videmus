@@ -5,7 +5,7 @@ use std::sync::{Arc, Weak};
 
 use axum::body::Bytes;
 use axum::extract::{Path, Request, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
@@ -17,14 +17,16 @@ use serde_json::json;
 
 use crate::media::{self, Resources, ResourcesDict, StreamerResources};
 use crate::version::BuildVersion;
+use crate::whip;
 
 pub struct AppState {
     pub resources: ResourcesDict,
-    /// worker を閉じずに持っておく（Router を作るのは WHIP の受信。次の段で移す）
-    #[allow(dead_code)]
+    /// Router を作る worker
     pub worker: Worker,
     pub webrtc_server: WebRtcServer,
     pub version: BuildVersion,
+    /// resource-server の公開 URL（WHIP の応答の Location に使う。環境変数 API_URL）
+    pub api_url: String,
     /// mediasoup のイベント（worker のスレッドで呼ばれる）から、後始末を tokio に渡すため
     pub runtime: tokio::runtime::Handle,
 }
@@ -124,20 +126,109 @@ async fn log_request(req: Request, next: Next) -> Response {
     res
 }
 
-/// WHIP の受信（OBS の配信開始）。SDP の offer から answer を組み立てる処理は次の段で移す
-async fn post_whip(Path(_id): Path<String>, headers: HeaderMap) -> Response {
-    if headers.get("X-Current-Channel-Id").is_none() {
+/// WHIP の受信（OBS の配信開始）。offer を読み、配信のリソース（Router・Transport・Producer）を作って answer を返す。
+///
+/// Node 版との違い: Node 版は最初に配信のエントリを登録し、途中で失敗してもエントリを残す
+/// （視聴の側から「配信中」に見える）。こちらは全部できてから登録し、失敗したら何も残さない
+async fn post_whip(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some(channel_id) = headers
+        .get("X-Current-Channel-Id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+    else {
         return (
             StatusCode::BAD_REQUEST,
             "X-Current-Channel-Id header is required",
         )
             .into_response();
+    };
+    let offer = String::from_utf8_lossy(&body);
+
+    match create_broadcast(&state, &offer).await {
+        Ok((resources, answer)) => {
+            // 同じ配信 ID の古いエントリがあれば置き換える（古い Router と配下はここで閉じる）
+            let mut resources = resources;
+            resources.stream_id = channel_id;
+            let old = state
+                .resources
+                .lock()
+                .unwrap()
+                .insert(id.clone(), resources);
+            drop(old);
+
+            let location = format!("{}/whip/test-broadcast/{id}", state.api_url);
+            let mut res = (StatusCode::CREATED, answer).into_response();
+            let h = res.headers_mut();
+            // Node 版（Hono の c.text）と同じ Content-Type
+            h.insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/plain; charset=UTF-8"),
+            );
+            if let Ok(v) = HeaderValue::from_str(&location) {
+                h.insert(header::LOCATION, v);
+            }
+            res
+        }
+        Err(e) => VidemusError::Unexpected(format!("Error during WebRTC offer handling: {e}"))
+            .into_response(),
     }
-    (
-        StatusCode::NOT_IMPLEMENTED,
-        "WHIP is not implemented yet in the Rust media-server",
-    )
-        .into_response()
+}
+
+/// 配信のリソースを作り、answer の SDP を返す（Node 版の postWhip の本体）
+async fn create_broadcast(
+    state: &AppState,
+    offer: &str,
+) -> std::result::Result<(Resources, String), Box<dyn std::error::Error>> {
+    let router = state
+        .worker
+        .create_router(RouterOptions::new(media::media_codecs()))
+        .await?;
+    let plan = whip::Plan::new(offer, &router.rtp_capabilities())?;
+
+    let transport = media::create_webrtc_transport(&router, &state.webrtc_server).await?;
+    transport
+        .on_ice_state_change(|ice_state| {
+            tracing::debug!(?ice_state, "broadcaster ICE state changed");
+        })
+        .detach();
+    let answer = plan.answer(&whip::TransportInfo {
+        ice_parameters: transport.ice_parameters(),
+        ice_candidates: transport.ice_candidates(),
+        dtls_parameters: &transport.dtls_parameters(),
+    })?;
+
+    transport
+        .connect(WebRtcTransportRemoteParameters {
+            dtls_parameters: plan.dtls_parameters.clone(),
+        })
+        .await?;
+
+    let mut producers = Vec::new();
+    for (kind, rtp_parameters) in plan.producer_parameters()? {
+        let producer = transport
+            .produce(ProducerOptions::new(kind, rtp_parameters))
+            .await?;
+        tracing::debug!(producer_id = %producer.id(), ?kind, "producer created");
+        producers.push(producer);
+    }
+
+    Ok((
+        Resources {
+            router,
+            broadcaster: media::BroadcasterResources {
+                transport: Some(transport),
+                producers,
+            },
+            stream_id: String::new(),
+            streamers: vec![],
+        },
+        answer,
+    ))
 }
 
 /// 配信の停止（OBS の停止ボタン）。配信のエントリを取り除き、配下を全部閉じる

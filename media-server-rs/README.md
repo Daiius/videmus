@@ -10,24 +10,22 @@ Node 版のような子プロセスではなく、このプロセスの中のス
 
 ## 移した範囲
 
-| ルート | 状態 |
-|---|---|
-| `POST /whip/:id` | **未移植**（501 を返す）。SDP の offer から answer を作る処理（Node 版は mediasoup-client の `ortc` と `RemoteSdp` を借りている）を自前で書く必要がある |
-| `DELETE /whip/test-broadcast/:id` | 移植済み |
-| `GET /streaming-status/:channelId` | 移植済み |
-| `GET /mediasoup/router-rtp-capabilities/:id` | 移植済み |
-| `GET /mediasoup/streamer-transport-parameters/:id` | 移植済み |
-| `POST /mediasoup/client-connect/:streamId/:transportId` | 移植済み |
-| `POST /mediasoup/consumer-parameters/:streamId/:transportId` | 移植済み |
-| `POST /mediasoup/resume-consumer/:streamId/:transportId` | 移植済み |
-| `GET /internal/viewer-count/:broadcastId` | 移植済み |
-| `POST /internal/update-stream-id/:broadcastId` | 移植済み |
-| `GET /version` | 移植済み |
+Node 版のルートは全部移した（パス・ステータス・本文の形は Node 版と同じ）。
 
-WHIP が無いと配信のリソース（Router）が作られないので、視聴の側のルートは、まだ実際の配信では確かめていない。
+`POST /whip/:id` の SDP の処理（offer の読み取り、Router の能力との突き合わせ、answer の組み立て）は、
+Node 版が借りている mediasoup-client 3.26.0 と sdp-transform の処理を [`src/whip/`](./src/whip) に写したもの。
+Node 版と同じ結果になることを、次の 2 つで確かめる:
+
+- **正解との突き合わせ**（`cargo test`）: [`tests/whip/`](./tests/whip) の offer ごとに、Node 版のライブラリで作った
+  answer の SDP と producer の RTP のパラメータ（[`generate.mjs`](./tests/whip/generate.mjs) が書き出す）と、文字単位で比べる。
+  offer を足したとき・`media-server/src/lib/postWhip.ts` を直したときは、`generate.mjs` の先頭の手順で正解を作り直す
+- **通しの確認**（[`e2e/`](./e2e)）: ブラウザから WHIP で配信し、mediasoup-client で視聴する
 
 ## Node 版との違い
 
+- WHIP の受信: Node 版は最初に配信のエントリを登録し、途中で失敗してもエントリを残す（視聴の側から「配信中」に見える）。
+  こちらは Router・Transport・Producer が全部できてから登録し、失敗したら何も残さない。answer の `o=` 行の名前は
+  `videmus-media-server`（Node 版は `mediasoup-client-v3.26.0`）。応答の Content-Type（`text/plain; charset=UTF-8`）は Node 版と同じ
 - 配信のエントリを取り除くと、Router と配下の transport・producer・consumer が全部閉じる
   （Rust の mediasoup のオブジェクトは、最後の参照が drop されたときに閉じる）。Node 版の配信の停止は、Router を閉じずに残していた。
   視聴者の ICE が disconnected になったときも同じで、Node 版は consumer だけを閉じ、transport は残していた

@@ -8,6 +8,8 @@ publish = false
 mediasoup = "0.34"
 axum = "0.8"
 http-body = "1"
+regex = "1"
+h264-profile-level-id = "0.2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

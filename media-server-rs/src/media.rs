@@ -49,8 +49,7 @@ pub fn find_by_stream_id<'a>(
     dict.iter_mut().find(|(_, r)| r.stream_id == stream_id)
 }
 
-/// Router に渡すコーデック（Node 版の `codecs.ts` と同じ）。WHIP の受信（次の段で移す）が Router を作るときに使う
-#[allow(dead_code)]
+/// Router に渡すコーデック（Node 版の `codecs.ts` と同じ）
 pub fn media_codecs() -> Vec<RtpCodecCapability> {
     vec![
         RtpCodecCapability::Audio {

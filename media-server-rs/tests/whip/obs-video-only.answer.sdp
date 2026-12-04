@@ -1,0 +1,26 @@
+v=0
+o=mediasoup-client-v3.26.0 10000 1 IN IP4 0.0.0.0
+s=-
+t=0 0
+a=ice-lite
+a=fingerprint:sha-512 01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF
+a=ice-options:ice2
+a=msid-semantic: WMS *
+a=group:BUNDLE 1
+m=video 7 UDP/TLS/RTP/SAVPF 96
+c=IN IP4 127.0.0.1
+a=rtpmap:96 H264/90000
+a=fmtp:96 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f
+a=rtcp-fb:96 nack 
+a=rtcp-fb:96 nack pli
+a=setup:active
+a=mid:1
+a=recvonly
+a=ice-ufrag:videmusfixtureufrag00000
+a=ice-pwd:videmusfixtureufrag00000
+a=candidate:udpcandidate 1 udp 1076302079 192.0.2.1 44400 typ host
+a=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.1 44400 typ host tcptype passive
+a=end-of-candidates
+a=ice-options:renomination
+a=rtcp-mux
+a=rtcp-rsize

@@ -6,6 +6,7 @@ mod media;
 mod routes;
 mod shutdown;
 mod version;
+mod whip;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -45,6 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         worker,
         webrtc_server,
         version: version::build_version_from_env(),
+        api_url: std::env::var("API_URL").unwrap_or_default(),
         runtime: tokio::runtime::Handle::current(),
     });
 

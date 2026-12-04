@@ -1,0 +1,85 @@
+{
+  "dtlsParameters": {
+    "role": "auto",
+    "fingerprints": [
+      {
+        "algorithm": "sha-256",
+        "value": "4A:1F:0C:9B:7E:52:D3:88:16:AF:64:21:E9:3B:C7:05:5D:90:2E:B4:7A:13:F8:6C:41:9E:D2:07:B5:6A:3C:E1"
+      }
+    ]
+  },
+  "producers": [
+    {
+      "kind": "audio",
+      "rtpParameters": {
+        "mid": "0",
+        "codecs": [
+          {
+            "mimeType": "audio/opus",
+            "payloadType": 111,
+            "clockRate": 48000,
+            "channels": 2,
+            "parameters": {
+              "minptime": 10,
+              "maxaveragebitrate": 96000,
+              "stereo": 1,
+              "sprop-stereo": 1,
+              "useinbandfec": 1
+            },
+            "rtcpFeedback": []
+          }
+        ],
+        "headerExtensions": [],
+        "encodings": [
+          {
+            "ssrc": 1179843045
+          }
+        ],
+        "rtcp": {
+          "cname": "obs-videmus-fixture"
+        }
+      }
+    },
+    {
+      "kind": "video",
+      "rtpParameters": {
+        "mid": "1",
+        "codecs": [
+          {
+            "mimeType": "video/H264",
+            "payloadType": 96,
+            "clockRate": 90000,
+            "parameters": {
+              "profile-level-id": "42e01f",
+              "packetization-mode": 1,
+              "level-asymmetry-allowed": 1
+            },
+            "rtcpFeedback": [
+              {
+                "type": "nack",
+                "parameter": ""
+              },
+              {
+                "type": "nack",
+                "parameter": "pli"
+              },
+              {
+                "type": "goog-remb",
+                "parameter": ""
+              }
+            ]
+          }
+        ],
+        "headerExtensions": [],
+        "encodings": [
+          {
+            "ssrc": 2849212305
+          }
+        ],
+        "rtcp": {
+          "cname": "obs-videmus-fixture"
+        }
+      }
+    }
+  ]
+}

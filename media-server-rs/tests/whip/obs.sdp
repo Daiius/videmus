@@ -1,0 +1,35 @@
+v=0
+o=rtc 1840553040 0 IN IP4 127.0.0.1
+s=-
+t=0 0
+a=group:BUNDLE 0 1
+a=group:LS 0 1
+a=msid-semantic:WMS *
+a=setup:actpass
+a=ice-ufrag:Zx8p
+a=ice-pwd:3fBq9yLkTn2cWm6RvJdH0aUe
+a=ice-options:ice2,trickle
+a=fingerprint:sha-256 4A:1F:0C:9B:7E:52:D3:88:16:AF:64:21:E9:3B:C7:05:5D:90:2E:B4:7A:13:F8:6C:41:9E:D2:07:B5:6A:3C:E1
+m=audio 9 UDP/TLS/RTP/SAVPF 111
+c=IN IP4 0.0.0.0
+a=mid:0
+a=sendonly
+a=ssrc:1179843045 cname:obs-videmus-fixture
+a=ssrc:1179843045 msid:obs-stream obs-audio
+a=msid:obs-stream obs-audio
+a=rtcp-mux
+a=rtpmap:111 opus/48000/2
+a=fmtp:111 minptime=10;maxaveragebitrate=96000;stereo=1;sprop-stereo=1;useinbandfec=1
+m=video 9 UDP/TLS/RTP/SAVPF 96
+c=IN IP4 0.0.0.0
+a=mid:1
+a=sendonly
+a=ssrc:2849212305 cname:obs-videmus-fixture
+a=ssrc:2849212305 msid:obs-stream obs-video
+a=msid:obs-stream obs-video
+a=rtcp-mux
+a=rtpmap:96 H264/90000
+a=rtcp-fb:96 nack
+a=rtcp-fb:96 nack pli
+a=rtcp-fb:96 goog-remb
+a=fmtp:96 profile-level-id=42e01f;packetization-mode=1;level-asymmetry-allowed=1

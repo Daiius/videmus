@@ -1926,8 +1926,10 @@ name = "videmus-media-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "h264-profile-level-id",
  "http-body",
  "mediasoup",
+ "regex",
  "serde",
  "serde_json",
  "time",
