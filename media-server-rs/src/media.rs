@@ -17,7 +17,8 @@ use mediasoup::worker::{WorkerDtlsFiles, WorkerLogLevel, WorkerLogTag};
 
 /// 配信者用のリソース
 pub struct BroadcasterResources {
-    /// 配信者から router に向けた transport。WHIP の処理の途中で失敗すると `None` のまま残る
+    /// 配信者から router に向けた transport。post_whip は作り終えてから登録するので、辞書の中では常に `Some`
+    /// （Node 版は途中で失敗すると undefined のまま残していた。DELETE /whip の 404 の条件を Node 版とそろえるため `Option` のままにする）
     pub transport: Option<WebRtcTransport>,
     /// 配信者の transport の producer（今は音声と映像の 1 つずつ）
     pub producers: Vec<Producer>,

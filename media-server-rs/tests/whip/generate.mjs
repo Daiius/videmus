@@ -1,5 +1,5 @@
 // WHIP の SDP の処理の「正解」を、Node 版と同じライブラリ（mediasoup-client 3.26.0 と sdp-transform 2.15.0）で作る。
-// Rust 版（src/whip/）のテスト（tests の whip_golden）は、ここで書き出したファイルと突き合わせる。
+// Rust 版のテスト（src/whip/mod.rs の matches_node_golden。`cargo test` で回る）は、ここで書き出したファイルと突き合わせる。
 //
 // 手順は media-server/src/lib/postWhip.ts と同じ。mediasoup の呼び出し（Router・Transport の作成、connect、produce）は、
 // 決まった値（router-rtp-capabilities.json・transport.json）で置き換える。postWhip.ts を直したら、ここも直す。
