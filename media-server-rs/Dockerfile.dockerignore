@@ -1,0 +1,7 @@
+# media-server-rs/Dockerfile 専用の除外（BuildKit は Dockerfile と同じ名前の .dockerignore を、ルートの .dockerignore の代わりに読む）。
+# ルートの .dockerignore を変えると、本番のイメージの workflow の対象に当たり、Node 版の media-server が作り直されて入れ替わる。
+# このイメージが読むものだけを通す（target/・node_modules・.env・*.pem などは入らない）
+*
+!media-server-rs/Cargo.toml
+!media-server-rs/Cargo.lock
+!media-server-rs/src/

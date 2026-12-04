@@ -58,3 +58,22 @@ jobs:
       # 環境変数も DB も要らない（API の URL は実行時に読む。ビルド時は空で通る）
       - name: Build (next)
         run: pnpm --filter videmus-next build
+
+  # media-server の Rust 版（media-server-rs/。試作）。mediasoup の crate が C++ の worker をソースからビルドするので数分かかる。
+  # ランナーに入っている Rust と Python（pip）を使う
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: media-server-rs
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo --version
+      - name: Format
+        run: cargo fmt --check
+      - name: Test
+        run: cargo test --locked
