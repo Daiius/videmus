@@ -52,6 +52,7 @@ OBS から WebRTC（WHIP）で受けた配信を、少人数の視聴者にブ�
 - `next/` — 配信者の管理ページと視聴ページ（Next.js 16。Vercel に配置）
 - `resource-server/` — 外向きの API。DB の CRUD と、WHIP・視聴用 API の media-server への中継（Hono）
 - `media-server/` — mediasoup を持つ常駐サーバ。配信リソースはメモリに持つ（Hono）
+- `media-server-rs/` — media-server の Rust 版（試作。本番には出ていない。[README](./media-server-rs/README.md)）
 - `database/` — Drizzle のスキーマ（MySQL）と DB 操作
 
 ## 開発

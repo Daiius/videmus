@@ -1,0 +1,21 @@
+# media-server を Rust 版（media-server-rs/。試作）に差し替えて開発環境を起動するための重ね書き。
+#   docker compose -f docker-compose.yml -f docker-compose.rs.yml up --build --watch
+# サービス名・ポート・環境変数・DTLS の証明書の置き場所は Node 版のまま（resource-server からの向け先も変わらない）。
+# 作業ディレクトリ（/workspace/media-server）も Node 版のままにして、DTLS_CERT / DTLS_KEY の相対パスをそのまま通す。
+# Rust 版はソースを同期して動かすのではなく、ソースの変更でイメージを作り直す（cargo のキャッシュが効くので差分だけ）。
+services:
+  videmus-media-server:
+    build:
+      context: .
+      dockerfile: media-server-rs/Dockerfile
+    command: !reset null
+    environment:
+      RUST_LOG: "info,videmus_media_server=debug"
+    develop: !override
+      watch:
+        - action: rebuild
+          path: ./media-server-rs/src
+        - action: rebuild
+          path: ./media-server-rs/Cargo.toml
+        - action: rebuild
+          path: ./media-server-rs/Cargo.lock
