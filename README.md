@@ -64,14 +64,14 @@ OBS配信設定もこのページに一緒に示されています。
 
 1. Git リポジトリをクローンします
 2. 次の環境変数ファイルを用意します（変数の意味は [prd/02](./prd/02-architecture.md) §5）
-   - `.env.database`: `DB_HOST=database` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` /
-     `MYSQL_ROOT_PASSWORD` / `TEST_BROADCAST_ID`（試験用に最初から有効にする配信 ID）/
-     `TEST_CHANNEL_ID`（試験用のチャンネル ID）
+   - `.env.database`: `.env.database.example` を複製して空の値を埋めます（Postgres の superuser・管理ロール・server ロールのパスワード、
+     `TEST_BROADCAST_ID`（試験用に最初から有効にする配信 ID）/ `TEST_CHANNEL_ID`（試験用のチャンネル ID）。
+     `POSTGRES_PASSWORD` と `PG_SUPERUSER_PASSWORD` は同じ値にします）
    - `.env.next`: `NEXT_PUBLIC_HOST_URL` / `NEXT_PUBLIC_API_URL` / `API_URL` / `API_KEY`
    - `.env.resource-server`: `API_KEY` / `CORS_ORIGINS`
    - `.env.media-server`: `ANNOUNCED_IP` / `WEBRTC_PORT`
 3. DTLS の証明書と秘密鍵を `media-server/dtls-cert.pem` と `media-server/dtls-key.pem` に置きます
-4. `docker compose up --build --watch` を実行すると、DB の準備（スキーマの作成と試験データの投入）のあとに
+4. `docker compose up --build --watch` を実行すると、DB の準備（DATABASE とロールの用意・マイグレーション・試験データの投入）のあとに
    next（3000）・resource-server（4000）・media-server（4001、WebRTC 44400）が起動します。
    ソースの変更はコンテナに同期され、各サーバが読み直します。DB のデータは起動のたびに消えます
 
