@@ -29,7 +29,9 @@ const ChannelsPanel = ({
           <ChannelPanel 
             channel={channel} 
             currentChannelId={currentChannelId}
-            canDelete={channels.length > 1}
+            // 選択中のチャンネルは消させない（prd/03 §2.1）。残り 1 つのときも消させない（同 §1）。
+            // 選択中のチャンネルが無い（消したチャンネルを指している）配信 ID でも、最後の 1 つは残す
+            canDelete={channels.length > 1 && channel.id !== currentChannelId}
           />
         </li>
       )}
