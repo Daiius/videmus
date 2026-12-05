@@ -11,7 +11,8 @@ services:
     tmpfs:
       - /var/lib/postgresql # テスト用、データは毎回削除される
     healthcheck:
-      test: pg_isready -U postgres
+      # TCP で確かめる（初期化中の一時サーバは unix socket だけで待ち受けるので、socket で確かめると早すぎる）
+      test: pg_isready -U postgres -h 127.0.0.1
       interval: 2s
       timeout: 5s
       retries: 15
