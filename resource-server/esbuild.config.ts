@@ -37,11 +37,4 @@ await Promise.all([
     entryPoints: ['../database/provision.ts'],
     outfile: './dist/provision.js',
   }),
-  // MySQL → Postgres のデータ移行（prd/08-postgres.md §6）。一度きり。既定 dry-run。
-  // ⚠ 後片付け（prd/08 §8.3 の 5）で外す
-  build({
-    ...common,
-    entryPoints: ['../database/migrate-from-mysql.ts'],
-    outfile: './dist/migrate-from-mysql.js',
-  }),
 ])

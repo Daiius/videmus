@@ -1,7 +1,7 @@
 # 08. Postgres への移行
 
 本章は、DB を MySQL 8.4 から **Postgres 18** へ移す設計を定める。
-**状態**（2026-12-06）: **本番を Postgres に切り替えた**（§7.4）。残りは後片付け（§8.3 の 5。切り替えの 1 週間後）。
+**状態**（2026-12-06）: **本番を Postgres に切り替えた**（§7.4）。リポジトリの中の後片付けも済ませた（§8.3 の 5）。残りは本番の側の後片付け（切り替えの 1 週間後）。
 
 所有者の別のプロジェクト（seseraki・girls-side-analysis）で、同じ構成（drizzle-orm 1.0 rc・node-postgres・Postgres 18）への移行を済ませている。
 とくに girls-side-analysis は、このリポジトリと同じく「main にマージすると数分で本番に出る」形での切り替えまで行った。
@@ -183,7 +183,7 @@ dry-run で件数を出し、所有者が知ったうえで流す。
 
 ### 6.5 実装と練習（2026-12-05）
 
-- 実装: エントリは `database/migrate-from-mysql.ts`（本番イメージでは `migrate-from-mysql.js`）。本体は `database/mysql-migration/`
+- 実装（⚠ 切り替えのあとの後片付けで外した。中身は #91 と git の履歴にある）: エントリは `database/migrate-from-mysql.ts`（本番イメージでは `migrate-from-mysql.js`）。本体は `database/mysql-migration/`
   （`convert.ts` 値の変換と §6.3 の直し・`mysql-source.ts` 読み取り・`write.ts` 書き込みと検査と照合）
 - 違反の扱いは girls-side-analysis より小さくした: 違反の行を 1 行ずつ列挙せず、最初の違反の表・SQLSTATE・制約名を出して ROLLBACK する。
   表が 2 つで、§6.3 の直しのあとに残りうる違反がほぼ無い（MySQL の外部キーと型がそのまま移る）ため
@@ -264,7 +264,8 @@ girls-side-analysis の切り替え（同 §7.4）で分かったこと:
   5. resource-server の固定を外し、新しいイメージで起動した。配信が無いことをログで確かめてから、media-server の固定を外して入れ替えた
 - 確認: `GET /version` が #91 のマージコミットを返した。チャンネルの作成日時の合計（UNIX 時刻）と有効な配信 ID の数が MySQL と一致した（時刻帯のずれが無い）。
   `GET /broadcasts/:broadcastId` が新しい DB から読め、現在のチャンネルが自分のチャンネルを指していた。所有者が管理ページの表示を確かめた
-- 残り: 後片付け（§8.3 の 5）。データ移行のエントリと mysql2、本番の env の `DB_HOST` / `MYSQL_*`、MySQL の DB を外す
+- 2026-12-06 リポジトリの後片付け: データ移行のエントリ・`mysql-migration/`・mysql2 を外した（本番イメージからも消える）
+- 残り: 本番の側の後片付け（切り替えの 1 週間後）。本番の env の `DB_HOST` / `MYSQL_*`、管理ロールの env の MySQL の行、MySQL の DB、切り戻し用に残したもの
 
 ## 8. dev・テスト・PR の分け方
 
@@ -289,7 +290,7 @@ girls-side-analysis の切り替え（同 §7.4）で分かったこと:
 2. **移行本体**: schema・`lib.ts`・マイグレーション・エントリ・dev の compose・CI・テスト。**切り替えまでマージしない**
 3. **データ移行エントリ**（§6）。2 の上に積む。dev で練習する。**切り替えまでマージしない**
 4. 本番の切り替え（§7。PR ではなく作業）。ここで 2 と 3 をマージする
-5. **後片付け**（切り替えの 1 週間後）: 移行エントリと MySQL のドライバ・dev の旧 MySQL・本番の env の `MYSQL_*` を外す
+5. **後片付け**: ✅ リポジトリの側（移行エントリと MySQL のドライバ。dev の旧 MySQL は 2 で外した）は 2026-12-06 に済ませた。本番の側（env の `MYSQL_*`・MySQL の DB）は切り替えの 1 週間後
 
 ほかの章（[02](./02-architecture.md)・[03](./03-data-model.md)・[07](./07-roadmap.md)）の MySQL の記述は 2 で書き換える。
 
