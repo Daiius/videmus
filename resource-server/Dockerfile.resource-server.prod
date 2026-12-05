@@ -13,8 +13,7 @@ RUN pnpm install --filter videmus-resource-server --filter videmus-database
 COPY ./resource-server/src/ /workspace/resource-server/src/
 COPY ./database/db/ /workspace/database/db/
 # migrate.ts / provision.ts は dist/ に別エントリとしてバンドルする（esbuild.config.ts）
-COPY ./database/migrate.ts ./database/provision.ts ./database/migrate-from-mysql.ts /workspace/database/
-COPY ./database/mysql-migration/ /workspace/database/mysql-migration/
+COPY ./database/migrate.ts ./database/provision.ts /workspace/database/
 COPY ./resource-server/tsconfig.json ./resource-server/esbuild.config.ts /workspace/resource-server/
 
 RUN pnpm build
@@ -34,10 +33,6 @@ COPY --from=build /workspace/resource-server/dist/server.js /workspace/resource-
 # migrate.js は cwd 相対で ./drizzle を読む（WORKDIR に置く）
 COPY --from=build /workspace/resource-server/dist/migrate.js /workspace/resource-server/migrate.js
 COPY --from=build /workspace/resource-server/dist/provision.js /workspace/resource-server/provision.js
-# MySQL → Postgres のデータ移行（prd/08-postgres.md §6。既定 dry-run。⚠ 後片付けで外す）:
-#   docker run --rm --network <両方の DB に届く network> --env-file <env> <image> migrate-from-mysql.js
-#   docker run … -e MIGRATE_APPLY=1 <image> migrate-from-mysql.js
-COPY --from=build /workspace/resource-server/dist/migrate-from-mysql.js /workspace/resource-server/migrate-from-mysql.js
 COPY ./database/drizzle/ /workspace/resource-server/drizzle/
 
 # ビルドの版（prd/05 §4）。`GET /version` が返す。`.dockerignore` が `.git` を除くので
