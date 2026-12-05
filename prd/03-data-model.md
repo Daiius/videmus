@@ -73,4 +73,4 @@ null ではないので §2 の補完も働かない。外部キーが無いの�
 
 Postgres には deferred constraint があるので、相互参照を DB 側で担保できる（`current_channel_id` を
 not null の外部キーにし、`DEFERRABLE INITIALLY DEFERRED` で作成時の順序問題を避ける）。
-当面は MySQL のままアプリ側で直し、移行は近い将来に検討する（[07](./07-roadmap.md) §3）。
+移行の設計は [08](./08-postgres.md)（制約は §4、既存の行の直し方は §6.3）。
