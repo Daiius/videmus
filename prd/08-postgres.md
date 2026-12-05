@@ -1,7 +1,7 @@
 # 08. Postgres への移行
 
 本章は、DB を MySQL 8.4 から **Postgres 18** へ移す設計を定める。
-**状態**（2026-12-06）: 移行本体を実装した（§8.3 の 2。本番の切り替えまでマージしない）。本番の配置と切り替えの日時を所有者が決めた（§9）。データ移行・本番の切り替えはこれから。
+**状態**（2026-12-06）: 移行本体とデータ移行のエントリを実装し、データ移行を練習した（§8.3 の 2・3。どちらも本番の切り替えまでマージしない）。本番の配置と切り替えの日時を所有者が決めた（§9）。本番の切り替えはこれから。
 
 所有者の別のプロジェクト（seseraki・girls-side-analysis）で、同じ構成（drizzle-orm 1.0 rc・node-postgres・Postgres 18）への移行を済ませている。
 とくに girls-side-analysis は、このリポジトリと同じく「main にマージすると数分で本番に出る」形での切り替えまで行った。
@@ -150,7 +150,7 @@ girls-side-analysis の §6 と同じ方式。表が 2 つしかないので、�
   そのイメージだけ MySQL のドライバを一時的に持つ（§8 の後片付けで外す）
 - 🔒 **MySQL には書かない。** 読み取りは `START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY`（2 表を同じ時点で読む）
 - 接続: Postgres は**管理ロール**、MySQL は `MYSQL_*`
-- 移行先が「**適用済みのマイグレーションが期待どおり・全表が空**」でなければ**何もせずに中止する**（二重実行・取り違えの防止）
+- 移行先が「**遅延の外部キーがある（マイグレーションが当たっている）・2 表とも空**」でなければ**何もせずに中止する**（二重実行・取り違えの防止）
 
 ### 6.2 変換
 
@@ -179,7 +179,21 @@ dry-run で件数を出し、所有者が知ったうえで流す。
 - **既定は dry-run**: 同じトランザクションで全部入れてみて、遅延の制約も含めて検査し（`SET CONSTRAINTS ALL IMMEDIATE`）、最後に ROLLBACK する。`MIGRATE_APPLY=1` で COMMIT
 - 書き込みの後（COMMIT の前）に**表ごとの件数を MySQL と照合する**（§6.3 で作ったチャンネルの数を足して比べる）。違反か不一致があれば apply でも ROLLBACK して非 0 で終わる
 - 🔒 **出力に配信 ID を出さない**（配信者の身分証。[06](./06-auth-and-trust.md)）。§6.3 で直した行も、違反の行も、件数と（あれば）チャンネル ID だけを出す
-- 練習は dev で行う（dev の MySQL → dev の Postgres）。本番のデータでも、切り替えの前に dry-run を流す（§7.1）
+- 練習は手元で行う（§6.5）。本番のデータでも、切り替えの前に dry-run を流す（§7.1）
+
+### 6.5 実装と練習（2026-12-05）
+
+- 実装: エントリは `database/migrate-from-mysql.ts`（本番イメージでは `migrate-from-mysql.js`）。本体は `database/mysql-migration/`
+  （`convert.ts` 値の変換と §6.3 の直し・`mysql-source.ts` 読み取り・`write.ts` 書き込みと検査と照合）
+- 違反の扱いは girls-side-analysis より小さくした: 違反の行を 1 行ずつ列挙せず、最初の違反の表・SQLSTATE・制約名を出して ROLLBACK する。
+  表が 2 つで、§6.3 の直しのあとに残りうる違反がほぼ無い（MySQL の外部キーと型がそのまま移る）ため
+- テスト: `convert.test.ts`（変換。Node の `TZ=Asia/Tokyo` で UTC として解釈すること・§6.3 の規則）と `write.test.ts`（実 Postgres。行を注入し、dry-run・apply・二重実行の中止・違反・件数の不一致）
+- ✅ 練習（使い捨ての MySQL 8.4（`TZ=Asia/Tokyo`）に、MySQL の頃の DDL で 2 表を作り、練習用の行を入れた → 使い捨ての Postgres 18）:
+  - 行: 正常 2 件・`current_channel_id` が null 2 件（うちチャンネル無し 1 件）・消したチャンネルを指す 1 件、チャンネル 6 行
+  - dry-run・apply とも違反 0 件・件数一致（§6.3 で作ったチャンネルを含めて 7 行）。2 回目は「空ではない」で何も書かずに止まった
+  - `created_time` が MySQL の `UNIX_TIMESTAMP` と秒まで一致した（Node も `TZ=Asia/Tokyo` で動かした。9 時間のずれが無い）
+  - 本番イメージに同梱した `provision.js` → `migrate.js` → `migrate-from-mysql.js` の順でも同じ結果になった
+  - dev の MySQL はデータを tmpfs に置いていて（起動のたびに消える）、移す価値のあるデータを持たないので、練習の読み取り元にはしなかった
 
 ## 7. 切り替え
 
@@ -239,7 +253,7 @@ girls-side-analysis の切り替え（同 §7.4）で分かったこと:
 
 - compose の `database` を Postgres 18（`postgres:18-alpine`）にする。データは今と同じく起動のたびに消す（tmpfs）
 - `database-preparation` は `provision` → `migrate` → seed（`addTestData.ts`）の順に流す。**`drizzle-kit push` は使わない**（§4）
-- データ移行の練習の間だけ、旧 MySQL を profile 付きのサービスとして並べる（`docker compose up` では起動しない）
+- dev の MySQL は compose から外した（データを持たないので、移すものが無い）。データ移行の練習は使い捨てのコンテナで行った（§6.5）
 
 ### 8.2 テスト
 
