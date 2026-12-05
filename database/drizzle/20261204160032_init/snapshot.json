@@ -1,0 +1,240 @@
+{
+  "type": "base",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1586225d-47e7-4545-b1fc-9c8bed93510d",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "broadcast_ids"
+      ],
+      "writes": [
+        "s|tbl|public.broadcast_ids",
+        "n|tbl|public.broadcast_ids",
+        "e|tbl|public.broadcast_ids",
+        "n|rel|public.broadcast_ids",
+        "n|type|public.broadcast_ids",
+        "n|rel|public.broadcast_ids_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "channels"
+      ],
+      "writes": [
+        "s|tbl|public.channels",
+        "n|tbl|public.channels",
+        "e|tbl|public.channels",
+        "n|rel|public.channels",
+        "n|type|public.channels",
+        "n|rel|public.channels_pkey",
+        "n|rel|public.channels_broadcast_id_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "channels"
+      ],
+      "writes": [
+        "s|fk|public.channels.channels_broadcast_id_broadcast_ids_id_fkey",
+        "n|fk|public.channels.channels_broadcast_id_broadcast_ids_id_fkey",
+        "e|fk|public.channels.channels_broadcast_id_broadcast_ids_id_fkey",
+        "n|con|public.channels.channels_broadcast_id_broadcast_ids_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.channels",
+        "n|sch|public",
+        "n|tbl|public.broadcast_ids",
+        "n|sch|public",
+        "n|col|public.channels.broadcast_id",
+        "n|col|public.broadcast_ids.id",
+        "e|uniqueness|public.broadcast_ids.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "broadcast_ids",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "channels",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "broadcast_ids",
+      "name": "id",
+      "type": "varchar(36)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "broadcast_ids",
+      "name": "is_available",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "broadcast_ids",
+      "name": "current_channel_id",
+      "type": "varchar(21)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "id",
+      "type": "varchar(21)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "broadcast_id",
+      "type": "varchar(36)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "name",
+      "type": "varchar(256)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'チャンネル名'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "description",
+      "type": "varchar(1024)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "created_time",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "channels_broadcast_id_broadcast_ids_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "broadcast_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "broadcast_ids",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "broadcast_ids",
+      "name": "broadcast_ids_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "channels_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "channels",
+      "name": "channels_broadcast_id_id_key",
+      "nameExplicit": true,
+      "columns": [
+        "broadcast_id",
+        "id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    }
+  ]
+}

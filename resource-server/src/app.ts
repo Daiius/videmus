@@ -12,7 +12,7 @@ import { getBroadcastsById } from './lib/getBroadcastsById'
 import { postBroadcastChannelsCurrent } from './lib/postBroadcastsChannelsCurrent'
 import { patchBroadcastsChannels } from './lib/patchBroadcastsChannels'
 import { postBroadcastsChannels } from './lib/postBroadcastsChannels'
-import { deleteBroadcastsChannels } from './lib/deleteBroadcastsChannels'
+import { deleteBroadcastsChannels, CurrentChannelDeletionError } from './lib/deleteBroadcastsChannels'
 
 import { bearerAuth } from './middlewares'
 import { mediaClient } from './lib/mediaClient'
@@ -292,7 +292,15 @@ const route =
       const broadcastId = c.req.param('broadcastId')
       const channelId = c.req.param('channelId')
 
-      await deleteBroadcastsChannels({ broadcastId, channelId })
+      try {
+        await deleteBroadcastsChannels({ broadcastId, channelId })
+      } catch (error) {
+        // 選択中のチャンネルは DB の外部キーが消させない（prd/03 §2.1・prd/08 §4.1）
+        if (error instanceof CurrentChannelDeletionError) {
+          return c.text(error.message, 409)
+        }
+        throw error
+      }
 
       return c.body(null, 200)
     },

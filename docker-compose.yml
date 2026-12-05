@@ -1,34 +1,35 @@
 services:
   database:
-    image: mysql:8.4
+    image: postgres:18-alpine
     container_name: videmus-database
-    environment:
-      TZ: "Asia/Tokyo"
-      LANG: "ja_JP.UTF-8"
+    # POSTGRES_PASSWORD（superuser）は .env.database から読む（雛形は .env.database.example）
     env_file:
       - .env.database
+    environment:
+      TZ: "Asia/Tokyo"
+    # ⚠️ Postgres 18 の公式イメージはデータを /var/lib/postgresql/18/docker に置く（親を tmpfs にする）
     tmpfs:
-      - /var/lib/mysql # テスト用、データは毎回削除される
-    cap_add:
-      - SYS_NICE
+      - /var/lib/postgresql # テスト用、データは毎回削除される
     healthcheck:
-      test: mysql -u $$MYSQL_USER -p$$MYSQL_PASSWORD $$MYSQL_DATABASE -e "select 1;"
-      interval: 5s
-      timeout: 20s
-      retries: 3
-      start_period: 5s
+      # TCP で確かめる（初期化中の一時サーバは unix socket だけで待ち受けるので、socket で確かめると早すぎる）
+      test: pg_isready -U postgres -h 127.0.0.1
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 3s
 
+  # DATABASE とロールの用意 → マイグレーション → 開発用のデータ（本番と同じ provision・migrate。prd/08 §8.1）。
+  # ⚠️ drizzle-kit push は使わない（遅延の外部キーを消してしまう。prd/08 §4）
   database-preparation:
     build:
       context: .
       dockerfile: Dockerfile.dev
     container_name: videmus-database-preparation
     working_dir: /workspace/database
+    # superuser・管理ロール・server ロールの資格情報と接続先は .env.database から読む（prd/08 §2.2）
     env_file:
       - .env.database
-    command: >
-      sh -c "pnpm drizzle-kit push --dialect mysql --schema=./db/schema.ts --host=$$DB_HOST --user=$$MYSQL_USER --password=$$MYSQL_PASSWORD --database=$$MYSQL_DATABASE &&
-             pnpm tsx addTestData.ts"
+    command: sh -c "pnpm db:provision && pnpm db:migrate && pnpm db:seed"
     depends_on:
       database:
         condition: service_healthy
@@ -80,6 +81,8 @@ services:
       dockerfile: Dockerfile.dev
     container_name: videmus-resource-server
     working_dir: /workspace/resource-server
+    # .env.database からは PG_HOST / PG_DATABASE / PG_USER / PG_PASSWORD を使う（server ロール）。
+    # ⚠️ 管理ロールと superuser の資格情報も同じファイルにあるので見えてしまうが、使わない（dev だけの妥協。本番の env には置かない）
     env_file:
       - .env.resource-server
       - .env.database

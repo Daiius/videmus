@@ -36,7 +36,7 @@ OBS から WebRTC（WHIP）で受けた配信を、少人数の視聴者にブ�
 | [prd/README.md](./prd/README.md) | 目的 / スコープ / アーキ概観 / 用語 / 索引 |
 | [prd/01-experience.md](./prd/01-experience.md) | 動機 / 利用者と利用の流れ / 類似サービスとの違い |
 | [prd/02-architecture.md](./prd/02-architecture.md) | パッケージ構成 / 各サーバの役割 / 配置 / 開発環境 / 環境変数 |
-| [prd/03-data-model.md](./prd/03-data-model.md) | BroadcastIds / Channels / 相互参照と MySQL での妥協 |
+| [prd/03-data-model.md](./prd/03-data-model.md) | broadcast_ids / channels / 相互参照（遅延の外部キー） |
 | [prd/04-media.md](./prd/04-media.md) | WHIP 受信 / mediasoup のリソース管理 / 視聴の手順 / コーデック / 再接続 / 上限 |
 | [prd/05-api.md](./prd/05-api.md) | resource-server と media-server のエンドポイント |
 | [prd/06-auth-and-trust.md](./prd/06-auth-and-trust.md) | 「URL を知っていること」が権限 / 既知の弱点 / 認証の方向性 |
@@ -53,7 +53,7 @@ OBS から WebRTC（WHIP）で受けた配信を、少人数の視聴者にブ�
 - `next/` — 配信者の管理ページと視聴ページ（Next.js 16。Vercel に配置）
 - `resource-server/` — 外向きの API。DB の CRUD と、WHIP・視聴用 API の media-server への中継（Hono）
 - `media-server/` — mediasoup を持つ常駐サーバ。配信リソースはメモリに持つ（Hono）
-- `database/` — Drizzle のスキーマ（MySQL）と DB 操作
+- `database/` — Drizzle のスキーマ（Postgres）と DB 操作・マイグレーション（`drizzle/`）
 
 ## 開発
 

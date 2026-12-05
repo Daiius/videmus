@@ -23,7 +23,7 @@ OBS から WebRTC（WHIP）で配信し、視聴者はブラウザで URL を開
   OBS からの WHIP 受信 / mediasoup（SFU）による視聴者への転送 / 配信状況と視聴者数の表示（ポーリング）/
   OBS 設定の案内。
 - **gap（仕様には含むが未達）**: 配信中のチャンネル切り替えが配信に反映されない /
-  再接続時のリソースの片付けと視聴の自動再開 / 視聴人数の上限 / 選択中チャンネルの削除の防止 ほか
+  再接続時のリソースの片付けと視聴の自動再開 / 視聴人数の上限 ほか
   （[07](./07-roadmap.md) §2）。
 - **計画中**: 配信者のログイン（認証）/ 管理者による有効化の画面化 / Postgres への移行
   （[07](./07-roadmap.md) §3。Postgres への移行の設計は [08](./08-postgres.md)）。
@@ -38,7 +38,7 @@ TypeScript の pnpm monorepo。`next`（UI）/ `resource-server`（DB と API �
   OBS ──WHIP(HTTP)──> resource-server ──(DB 検証後に転送)──> media-server ──> mediasoup worker
    │                    │  ▲                                    ▲   │
    │                    ▼  │ Hono RPC                           │   │
-   │                  MySQL                                     │   │
+   │                 Postgres                                   │   │
    └──────────────────── WebRTC（UDP/TCP 44400）────────────────┘   │
                                                                     │
   ブラウザ ──> next (Vercel) ──API_KEY──> resource-server            │
@@ -53,7 +53,7 @@ TypeScript の pnpm monorepo。`next`（UI）/ `resource-server`（DB と API �
 |---|---|
 | [01-experience.md](./01-experience.md) | 動機 / 利用者と利用の流れ / 類似サービスとの違い |
 | [02-architecture.md](./02-architecture.md) | パッケージ構成 / 各サーバの役割 / 配置 / 開発環境 / 環境変数 |
-| [03-data-model.md](./03-data-model.md) | BroadcastIds / Channels / 相互参照と MySQL での妥協 |
+| [03-data-model.md](./03-data-model.md) | broadcast_ids / channels / 相互参照（遅延の外部キー） |
 | [04-media.md](./04-media.md) | WHIP 受信 / mediasoup のリソース管理 / 視聴の手順 / コーデック / 再接続 / 上限 |
 | [05-api.md](./05-api.md) | resource-server と media-server のエンドポイント |
 | [06-auth-and-trust.md](./06-auth-and-trust.md) | 「URL を知っていること」が権限 / 既知の弱点 / 認証の方向性 |

@@ -1,7 +1,7 @@
 # 08. Postgres への移行
 
 本章は、DB を MySQL 8.4 から **Postgres 18** へ移す設計を定める。
-**状態**（2026-12-06）: 設計。本番の配置と切り替えの日時を所有者が決めた（§9）。移行本体・データ移行・本番の切り替えはこれから（§8）。
+**状態**（2026-12-06）: 移行本体を実装した（§8.3 の 2。本番の切り替えまでマージしない）。本番の配置と切り替えの日時を所有者が決めた（§9）。データ移行・本番の切り替えはこれから。
 
 所有者の別のプロジェクト（seseraki・girls-side-analysis）で、同じ構成（drizzle-orm 1.0 rc・node-postgres・Postgres 18）への移行を済ませている。
 とくに girls-side-analysis は、このリポジトリと同じく「main にマージすると数分で本番に出る」形での切り替えまで行った。
@@ -210,6 +210,8 @@ girls-side-analysis の切り替え（同 §7.4）で分かったこと:
 ⚠ 移行本体は `database/package.json` の依存を変えるので、根の `pnpm-lock.yaml` が変わる。`pnpm-lock.yaml` は media-server の `paths` にも入っているので、
 **マージで media-server のイメージも作り直され、`latest` が動く**（中身の働きは変わらない）。media-server が入れ替わると配信・視聴が切れる（[02](./02-architecture.md) §3.1）。
 
+0. 前提: #92（管理ページで選択中のチャンネルに削除ボタンを出さない）が main に入っていて、移行本体の枝に main を取り込んである
+   （prd/03 §2.1 の記述と next の実装を、マージの時点で一致させるため）
 1. **resource-server と media-server の両方**の `latest` の追従を今の版に固定する（固定していれば `latest` が動いても入れ替わらない）
 2. 移行本体とデータ移行エントリをマージする → CI が両方のイメージを作り `latest` を動かす
 3. resource-server を止める。止まるのは配信の開始・視聴の開始・管理ページ（どれも resource-server を通る）。

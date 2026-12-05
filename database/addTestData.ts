@@ -1,9 +1,9 @@
-import { 
+// 開発用のテストデータ（.env.database の TEST_BROADCAST_ID / TEST_CHANNEL_ID）を入れる。server ロールで流す
+import {
   broadcastIds,
   channels,
 } from './db/schema';
 import { db, client } from './db';
-import { eq } from 'drizzle-orm';
 
 if ( process.env.TEST_BROADCAST_ID == null
   || process.env.TEST_CHANNEL_ID == null
@@ -11,15 +11,15 @@ if ( process.env.TEST_BROADCAST_ID == null
   throw new Error('both TEST_BROADCAST_ID and TEST_CHANNEL_ID should be specified!');
 }
 
+// 配信 ID とチャンネルは互いを参照するので、同じトランザクションで入れる（外部キーの検査はコミットのとき。prd/08 §4）。
+// ⚠️ トランザクションの中では必ず tx を使う（db を使うと、プールの別の接続で流れる）
 await db.transaction(async (tx) => {
-
   await tx.insert(broadcastIds)
     .values({
       id: process.env.TEST_BROADCAST_ID!,
       isAvailable: true,
-      currentChannelId: undefined,
+      currentChannelId: process.env.TEST_CHANNEL_ID!,
     });
-
   await tx.insert(channels)
     .values({
       id: process.env.TEST_CHANNEL_ID!,
@@ -27,14 +27,6 @@ await db.transaction(async (tx) => {
       name: 'テスト用',
       description: '動作テスト用のチャンネルです',
     });
-
-  await tx.update(broadcastIds)
-    .set({
-      currentChannelId: process.env.TEST_CHANNEL_ID,
-    })
-    .where(eq(broadcastIds.id, process.env.TEST_BROADCAST_ID!));
-
 });
 
 await client.end();
-
