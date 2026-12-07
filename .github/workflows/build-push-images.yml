@@ -99,38 +99,61 @@ jobs:
       # もう片方のイメージだけに効く push で、このイメージを作らない（作ると、T のビルドが失敗している間や、
       # T のビルドより先に終わったときに、job「promote」がそれに latest を向け、入力の同じ版で入れ替えが起きる）。
       # 手で起動した回・push の前のコミットを読めない回・印を読めない回は、作る（作りすぎても、promote は T のイメージを先に見る）。
+      # main を選んだ手動起動では、main の先頭ではなく、このイメージの latest が指すべき版 T を checkout して作り、T の SHA のタグを付け直す。
+      # ベースイメージ（浮動のタグ）だけを新しくして作り直すための起動（Node.js のセキュリティリリースのとき。所有者のデプロイの仕組みが起動する）で、
+      # main の先頭を作っても、promote は T のタグを先に見るので、本番に届かない。T のタグを作り直せばダイジェストが変わり、promote が latest を動かす。
+      # T の求め方は job「promote」と同じ（この回のコミットの workflow の、このイメージの印の間の paths に、first-parent の履歴で当たる最後のコミット）。
+      # T を求められないときは、作らずに失敗で終える。push の回と、main 以外の枝の手動起動は今までどおり、この回のコミットを作る。
+      # 作るコミットは出力 sha に出し、Summary にも出す。
       - name: Decide whether to build
         id: decide
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           WORKFLOW_FILE: .github/workflows/build-push-images.yml
           MARK: ${{ matrix.service }}-paths
         run: |
           set -u
+          target=$SHA
           note() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          build() { note "$SERVICE: 作る（$1）"; echo build=true >> "$GITHUB_OUTPUT"; exit 0; }
+          build() { note "$SERVICE: 作る（$1）: $target"; { echo build=true; echo "sha=$target"; } >> "$GITHUB_OUTPUT"; exit 0; }
           skip() { note "$SERVICE: 作らない（$1）"; echo build=false >> "$GITHUB_OUTPUT"; exit 0; }
+          fail() { note "$SERVICE: 作らない（失敗）: $1"; exit 1; }
+          # paths の一覧（この回のコミットの workflow の、このイメージの印の間）を specs に読む。読めなければ $1 の関数を理由つきで呼ぶ。
+          read_specs() {
+            local on_error=$1 line t
+            if [ "$(grep -c "^ *# >>> $MARK\$" "$WORKFLOW_FILE")" != 1 ] ||
+               [ "$(grep -c "^ *# <<< $MARK\$" "$WORKFLOW_FILE")" != 1 ]; then
+              "$on_error" "paths の一覧の印（$MARK）が見つからない"
+            fi
+            specs=()
+            while IFS= read -r line; do
+              t="${line#"${line%%[![:space:]]*}"}"
+              case "$t" in
+                ''|'#'*) ;;
+                '- '*) specs+=(":(glob)${t#- }") ;;
+                *) "$on_error" "paths の一覧に読めない行がある: $t" ;;
+              esac
+            done < <(sed -n "/^ *# >>> $MARK\$/,/^ *# <<< $MARK\$/p" "$WORKFLOW_FILE")
+            [ "${#specs[@]}" -gt 0 ] || "$on_error" "paths の一覧が空"
+          }
 
+          if [ "$EVENT" = workflow_dispatch ] && [ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
+            read_specs fail
+            if ! T=$(git log -1 --first-parent --format=%H "$SHA" -- "${specs[@]}") || [ -z "$T" ]; then
+              fail "main で paths に当たる最後のコミットを求められない"
+            fi
+            git checkout --quiet --detach "$T"
+            target=$T
+            build "main を選んだ手動起動。latest が指すべき版 T を作り直す。main の先頭は $SHA"
+          fi
           [ "$EVENT" = push ] || build "$EVENT で起動した"
           case "$BEFORE" in
             ''|0000000000000000000000000000000000000000) build "push の前のコミットが無い" ;;
           esac
           git cat-file -e "$BEFORE^{commit}" 2>/dev/null || build "push の前のコミット $BEFORE を読めない"
-          if [ "$(grep -c "^ *# >>> $MARK\$" "$WORKFLOW_FILE")" != 1 ] ||
-             [ "$(grep -c "^ *# <<< $MARK\$" "$WORKFLOW_FILE")" != 1 ]; then
-            build "paths の一覧の印（$MARK）が見つからない"
-          fi
-          specs=()
-          while IFS= read -r line; do
-            t="${line#"${line%%[![:space:]]*}"}"
-            case "$t" in
-              ''|'#'*) ;;
-              '- '*) specs+=(":(glob)${t#- }") ;;
-              *) build "paths の一覧に読めない行がある: $t" ;;
-            esac
-          done < <(sed -n "/^ *# >>> $MARK\$/,/^ *# <<< $MARK\$/p" "$WORKFLOW_FILE")
-          [ "${#specs[@]}" -gt 0 ] || build "paths の一覧が空"
+          read_specs build
           if ! hits=$(git log --first-parent --format=%H "$BEFORE..$SHA" -- "${specs[@]}"); then
             build "履歴を読めない"
           fi
@@ -145,8 +168,11 @@ jobs:
       # ビルドの版（GET /version が返す）をビルド引数で渡す。日時は UTC。
       # checkout したままのツリーから作るので dirty は常に false。
       # Dockerfile が ARG を持たない版でも、渡した引数は使われないだけでビルドは通る
+      # SHA は上の step が決めたコミット（ふつうはこの回のコミット。main を選んだ手動起動では T）。
       - name: Build
         if: steps.decide.outputs.build == 'true'
+        env:
+          SHA: ${{ steps.decide.outputs.sha }}
         run: |
           docker build --pull \
             -f "$SERVICE/Dockerfile.$SERVICE.prod" \
@@ -159,6 +185,8 @@ jobs:
       # ここで push するのは SHA のタグだけ。latest は、この回のあとの job「promote」が、main に突き合わせて動かす。
       - name: Push
         if: steps.decide.outputs.build == 'true'
+        env:
+          SHA: ${{ steps.decide.outputs.sha }}
         run: |
           docker push "$IMAGE:$SHA"
           echo "pushed $IMAGE:$SHA" >> "$GITHUB_STEP_SUMMARY"
