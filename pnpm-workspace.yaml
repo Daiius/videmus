@@ -8,3 +8,17 @@ allowBuilds:
   esbuild: true
   mediasoup: true
   sharp: true
+
+# Next.js 12 月のセキュリティリリース（16.5.2）を公開 3 日を待たずに入れるための一時的な除外。
+# 2026-12-19 以降に外す。
+minimumReleaseAgeExclude:
+  - next@16.5.2
+  - '@next/env@16.5.2'
+  - '@next/swc-darwin-arm64@16.5.2'
+  - '@next/swc-darwin-x64@16.5.2'
+  - '@next/swc-linux-arm64-gnu@16.5.2'
+  - '@next/swc-linux-arm64-musl@16.5.2'
+  - '@next/swc-linux-x64-gnu@16.5.2'
+  - '@next/swc-linux-x64-musl@16.5.2'
+  - '@next/swc-win32-arm64-msvc@16.5.2'
+  - '@next/swc-win32-x64-msvc@16.5.2'
